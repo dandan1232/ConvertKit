@@ -293,6 +293,21 @@ select:disabled { color: var(--muted); background: var(--page); cursor: not-allo
 .status-message.success { color: var(--success); background: var(--success-bg); }
 .status-message.error { color: var(--error); background: var(--error-bg); }
 
+.batch-results { margin-top: 18px; padding: 16px; background: var(--page); border: 1.5px solid var(--line); border-radius: 12px; }
+.batch-results h3 { font-size: 1rem; }
+.batch-results-summary { margin-top: 4px; color: var(--muted); font-size: 0.82rem; }
+.batch-results-list { margin-top: 12px; list-style: none; }
+.batch-results-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.batch-result-name, .batch-result-status { overflow-wrap: anywhere; font-size: 0.82rem; }
+.batch-result-name { font-weight: 800; }
+.batch-result-status { margin-top: 3px; }
+.batch-result-status.success { color: var(--success); }
+.batch-result-status.error { color: var(--error); }
+.batch-results button { flex: none; min-height: 36px; padding: 6px 10px; color: var(--blue-dark); background: var(--surface); border: 1.5px solid currentColor; border-radius: 8px; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
+.batch-results button:not(:disabled):hover { background: var(--blue-soft); }
+.batch-results button:disabled { opacity: 0.5; cursor: default; }
+.batch-results-download { width: 100%; margin-top: 10px; }
+
 .trust-strip { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
 .trust-item { display: flex; gap: 15px; padding: 30px clamp(18px, 3vw, 36px); }
 .trust-item + .trust-item { border-left: 1.5px solid var(--line); }

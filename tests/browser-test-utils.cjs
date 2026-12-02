@@ -1,0 +1,78 @@
+const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
+const path = require('node:path');
+const { before, after } = require('node:test');
+const { chromium } = require('playwright-core');
+
+const homeUrl = 'http://convertkit.test/';
+const projectRoot = path.resolve(__dirname, '..');
+const projectFiles = new Map([
+  ['/', 'index.html'],
+  ['/app.js', 'app.js'],
+  ['/pdf-tools.js', 'pdf-tools.js'],
+  ['/style.css', 'style.css']
+]);
+const jszipScript = require.resolve('jszip/dist/jszip.min.js');
+const pdfLibScript = require.resolve('pdf-lib/dist/pdf-lib.min.js');
+
+let browser;
+
+before(async () => {
+  const windowsFolders = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+  const candidates = [
+    ...windowsFolders.map(folder => path.join(folder, 'Google', 'Chrome', 'Application', 'chrome.exe')),
+    ...windowsFolders.map(folder => path.join(folder, 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/microsoft-edge'
+  ];
+  const executablePath = process.env.CHROMIUM_PATH || candidates.find(candidate => existsSync(candidate));
+  assert.ok(executablePath && existsSync(executablePath), '请安装 Chrome、Chromium 或 Edge，或将 CHROMIUM_PATH 设为浏览器可执行文件的路径。');
+  browser = await chromium.launch({ executablePath });
+});
+
+after(async () => {
+  if (browser) await browser.close();
+});
+
+async function openConverter(t, contextOptions, { preparePage, extraFiles = new Map() } = {}) {
+  const context = await browser.newContext({ acceptDownloads: true, ...contextOptions });
+  t.after(() => context.close());
+
+  const page = await context.newPage();
+  page.setDefaultTimeout(8_000);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    const extraFile = extraFiles.get(url.href);
+    if (extraFile) return route.fulfill({ path: extraFile });
+
+    const projectFile = projectFiles.get(url.pathname);
+    if (url.origin === new URL(homeUrl).origin && projectFile) {
+      return route.fulfill({ path: path.join(projectRoot, projectFile) });
+    }
+    if (/\/jszip(?:\.min)?\.js$/.test(url.pathname)) return route.fulfill({ path: jszipScript });
+    if (url.pathname.endsWith('/pdf-lib.min.js')) return route.fulfill({ path: pdfLibScript });
+    return route.abort();
+  });
+
+  if (preparePage) await preparePage(page);
+  await page.goto(homeUrl);
+  return page;
+}
+
+function textFile(name, contents) {
+  return { name, mimeType: 'text/plain', buffer: Buffer.from(contents, 'utf8') };
+}
+
+async function readDownload(download) {
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+module.exports = { openConverter, textFile, readDownload };

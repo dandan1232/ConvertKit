@@ -19,12 +19,18 @@ const batchMode = document.getElementById('batch-mode');
 const batchSummary = document.getElementById('batch-summary');
 const batchHint = document.getElementById('batch-hint');
 const batchFileList = document.getElementById('batch-file-list');
+const batchResults = document.getElementById('batch-results');
+const batchResultsHeading = document.getElementById('batch-results-heading');
+const batchResultsSummary = document.getElementById('batch-results-summary');
+const batchResultsList = document.getElementById('batch-results-list');
+const batchResultsDownload = document.getElementById('batch-results-download');
 const pageRangeField = document.getElementById('page-range-field');
 const pageRangeInput = document.getElementById('page-range');
 const convertButtonLabel = document.getElementById('convert-button-label');
 
 let currentFiles = [];
 let isConverting = false;
+let currentBatch = null;
 let draggedFileIndex = null;
 const libraryLoads = new Map();
 
@@ -152,6 +158,7 @@ function handleFiles(fileList) {
 }
 
 function renderFileSelection() {
+  clearBatchResults();
   const file = currentFiles[0];
 
   // 显示文件信息
@@ -204,7 +211,7 @@ function updateBatchMode() {
       .reduce((common, targets) => common.filter((target) => targets.includes(target)));
     updateTargetOptions(commonTargets);
     batchHint.textContent = commonTargets.length
-      ? '每个文件单独转换，最后一次下载全部结果。'
+      ? '逐个转换，成功的文件可以一起打包下载。'
       : '这些文件没有共同的目标格式，请分开选择后转换。';
   }
 
@@ -265,6 +272,7 @@ function updateTargetOptions(targets, pdfLabel) {
 function resetSelection() {
   if (isConverting) return;
 
+  clearBatchResults();
   currentFiles = [];
   fileInput.value = '';
   pageRangeInput.value = '';
@@ -333,9 +341,15 @@ batchFileList.addEventListener('drop', event => {
 batchFileList.addEventListener('dragend', () => { draggedFileIndex = null; });
 
 // 格式选择变化
-targetFormat.addEventListener('change', updateConvertButton);
+targetFormat.addEventListener('change', () => {
+  if (isConverting) return;
+  clearBatchResults();
+  updateConvertButton();
+});
 pageRangeInput.addEventListener('input', updateConvertButton);
 batchMode.addEventListener('change', () => {
+  if (isConverting) return;
+  clearBatchResults();
   updateBatchMode();
   updateConvertButton();
 });
@@ -359,6 +373,8 @@ function setConversionInProgress(inProgress) {
   targetFormat.disabled = inProgress || targetFormat.options.length <= 1;
   draggedFileIndex = null;
   renderBatchFileList();
+  batchResultsDownload.disabled = inProgress;
+  batchResultsList.querySelectorAll('button').forEach(button => { button.disabled = inProgress; });
   updateConvertButton();
 }
 
@@ -371,12 +387,17 @@ convertButton.addEventListener('click', async () => {
   const targetExt = targetFormat.value;
   const isMerge = files.length > 1 && batchMode.value === 'merge';
   const pageRange = pageRangeInput.value;
+  const isBatch = files.length > 1 && !isMerge;
 
-  // 显示进度
-  setConversionInProgress(true);
-  showProgress(isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...');
+  clearBatchResults();
+  await runConversion(isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...', async () => {
+    if (isBatch) {
+      currentBatch = { targetExt, entries: await convertBatchIndividually(files, targetExt) };
+      renderBatchResults();
+      if (currentBatch.entries.every(entry => entry.success)) await downloadBatchResults(currentBatch.entries);
+      return;
+    }
 
-  try {
     let result;
     if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
       result = {
@@ -387,7 +408,7 @@ convertButton.addEventListener('click', async () => {
     } else {
       result = isMerge
         ? await mergeAndConvert(files, sourceExt, targetExt)
-        : await convertBatchIndividually(files, targetExt);
+        : await convertFile(files[0], getFileExtension(files[0].name), targetExt);
     }
 
     if (result.success) {
@@ -396,6 +417,17 @@ convertButton.addEventListener('click', async () => {
     } else {
       showStatus(`❌ ${result.error}`, 'error');
     }
+  });
+
+  if (isBatch && currentBatch && document.activeElement === document.body) batchResultsHeading.focus();
+});
+
+async function runConversion(message, operation) {
+  setConversionInProgress(true);
+  showProgress(message);
+
+  try {
+    await operation();
   } catch (error) {
     showStatus(`❌ 转换失败: ${error.message}`, 'error');
     console.error('转换错误:', error);
@@ -403,22 +435,107 @@ convertButton.addEventListener('click', async () => {
     hideProgress();
     setConversionInProgress(false);
   }
+}
+
+function clearBatchResults() {
+  if (!currentBatch) return;
+
+  currentBatch = null;
+  batchResults.hidden = true;
+  batchResultsList.replaceChildren();
+  batchResultsSummary.textContent = '';
+  hideStatus();
+}
+
+function renderBatchResults() {
+  const { entries } = currentBatch;
+  const successCount = entries.filter(entry => entry.success).length;
+  batchResults.hidden = false;
+  batchResultsSummary.textContent = `${successCount} 个成功，${entries.length - successCount} 个失败`;
+  batchResultsDownload.hidden = successCount === 0;
+  batchResultsList.replaceChildren();
+
+  entries.forEach((entry, index) => {
+    const item = document.createElement('li');
+    const details = document.createElement('div');
+    const name = document.createElement('p');
+    const status = document.createElement('p');
+
+    name.className = 'batch-result-name';
+    name.textContent = entry.file.name;
+    status.className = entry.success ? 'batch-result-status success' : 'batch-result-status error';
+    status.textContent = entry.success ? '转换成功' : '失败：' + (entry.error || '文件转换失败');
+    details.append(name, status);
+    item.append(details);
+    if (!entry.success) {
+      const retry = batchFileButton('retry', '重试', entry.file.name);
+      retry.dataset.index = index;
+      item.append(retry);
+    }
+    batchResultsList.append(item);
+  });
+}
+
+batchResultsList.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-index]');
+  if (isConverting || !currentBatch || !button) return;
+
+  const { entries, targetExt } = currentBatch;
+  const index = Number(button.dataset.index);
+  const entry = entries[index];
+  if (!entry || entry.success) return;
+
+  await runConversion('正在重试：' + entry.file.name, async () => {
+    entries[index] = await convertBatchFile(entry.file, targetExt);
+    renderBatchResults();
+  });
+
+  if (document.activeElement === document.body) {
+    const retryButton = batchResultsList.querySelector('button[data-index="' + index + '"]');
+    (retryButton || batchResultsDownload).focus();
+  }
+});
+
+batchResultsDownload.addEventListener('click', async () => {
+  if (isConverting || !currentBatch || batchResultsDownload.hidden) return;
+
+  await runConversion('正在打包成功文件...', () => downloadBatchResults(currentBatch.entries));
+  if (document.activeElement === document.body) batchResultsDownload.focus();
 });
 
 async function convertBatchIndividually(files, targetExt) {
-  if (files.length === 1) {
-    return await convertFile(files[0], getFileExtension(files[0].name), targetExt);
-  }
-
-  const zip = createZip();
-  const usedNames = new Set();
-
+  const entries = [];
   for (const [index, file] of files.entries()) {
     showProgress('正在转换 ' + (index + 1) + ' / ' + files.length + '：' + file.name);
+    entries.push(await convertBatchFile(file, targetExt));
+  }
+  return entries;
+}
+
+async function convertBatchFile(file, targetExt) {
+  try {
     const result = await convertFile(file, getFileExtension(file.name), targetExt);
-    if (!result.success) {
-      return { success: false, error: file.name + '：' + result.error };
-    }
+    return { ...result, file };
+  } catch (error) {
+    return { file, success: false, error: error?.message };
+  }
+}
+
+async function downloadBatchResults(entries) {
+  showProgress('正在打包成功文件...');
+  try {
+    downloadFile(await packageBatchResults(entries), 'convertkit-batch.zip');
+    showStatus('✅ 已下载成功文件的 ZIP 压缩包', 'success');
+  } catch (error) {
+    showStatus('❌ ZIP 打包失败：' + error.message, 'error');
+  }
+}
+
+async function packageBatchResults(entries) {
+  const zip = createZip();
+  const usedNames = new Set();
+  for (const result of entries) {
+    if (!result.success) continue;
 
     let filename = result.filename;
     const base = filename.replace(/\.[^.]+$/, '');
@@ -432,11 +549,7 @@ async function convertBatchIndividually(files, targetExt) {
     zip.file(filename, await result.blob.arrayBuffer());
   }
 
-  return {
-    success: true,
-    blob: await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' }),
-    filename: 'convertkit-batch.zip'
-  };
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
 }
 
 async function mergeAndConvert(files, sourceExt, targetExt) {

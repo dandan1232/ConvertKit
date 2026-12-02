@@ -77,7 +77,7 @@
               <option value="individual">逐个转换（打包成 ZIP）</option>
               <option value="merge">合并后转换成一个文件</option>
             </select>
-            <p class="batch-hint" id="batch-hint">每个文件单独转换，最后一次下载全部结果。</p>
+            <p class="batch-hint" id="batch-hint">逐个转换，成功的文件可以一起打包下载。</p>
           </div>
 
           <div class="format-selector">
@@ -107,6 +107,12 @@
             <p class="progress-text" id="progress-text">正在转换...</p>
           </div>
           <div class="status-message" id="status-message" role="status" aria-live="polite" hidden></div>
+          <section class="batch-results" id="batch-results" aria-labelledby="batch-results-heading" hidden>
+            <h3 id="batch-results-heading" tabindex="-1">批量转换结果</h3>
+            <p class="batch-results-summary" id="batch-results-summary" role="status"></p>
+            <ul class="batch-results-list" id="batch-results-list"></ul>
+            <button class="batch-results-download" id="batch-results-download" type="button" hidden>下载成功文件（ZIP）</button>
+          </section>
         </div>
       </section>
 
