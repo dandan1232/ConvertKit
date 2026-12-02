@@ -38,6 +38,84 @@ test('逐项移除批量文件后刷新支持的目标格式和单文件信息',
   assert.equal(await target.isEnabled(), true);
 });
 
+test('继续添加通过文件选择器追加，保留目标和文件顺序并清理旧结果', async t => {
+  const page = await openConverter(t);
+  const addButton = page.getByRole('button', { name: '继续添加' });
+  const startButton = page.getByRole('button', { name: '开始转换' });
+  const target = page.locator('#target-format');
+  const rows = page.locator('#batch-file-list li');
+  const results = page.locator('#batch-results');
+  const addFile = async (name, contents) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), addButton.click()]);
+    assert.equal(await chooser.element().getAttribute('id'), 'file-input');
+    await chooser.setFiles(textFile(name, contents));
+  };
+
+  await page.locator('#file-input').setInputFiles(textFile('第一份.txt', '第一份内容'));
+  await target.selectOption('html');
+  await addFile('第二份.txt', '第二份内容');
+  await rows.nth(1).waitFor();
+  assert.match(await rows.nth(0).textContent(), /^第一份\.txt/);
+  assert.match(await rows.nth(1).textContent(), /^第二份\.txt/);
+  assert.equal(await target.inputValue(), 'html');
+
+  await Promise.all([page.waitForEvent('download'), startButton.click()]);
+  await results.waitFor();
+  await addFile('第三份.txt', '第三份内容');
+  await rows.nth(2).waitFor();
+  assert.equal(await results.isHidden(), true);
+  assert.equal(await target.inputValue(), 'html');
+
+  const [download] = await Promise.all([page.waitForEvent('download'), startButton.click()]);
+  const archive = await JSZip.loadAsync(await readDownload(download));
+  assert.deepEqual(Object.keys(archive.files), ['第一份.html', '第二份.html', '第三份.html']);
+});
+
+test('从单文件和批量列表拖入的文件排在现有队列后，保留内部调整顺序', async t => {
+  const page = await openConverter(t);
+  const target = page.locator('#target-format');
+  const rows = page.locator('#batch-file-list li');
+  const dropTextFile = async (destination, name, contents) => {
+    const dataTransfer = await page.evaluateHandle(({ name, contents }) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([contents], name, { type: 'text/plain' }));
+      return transfer;
+    }, { name, contents });
+    try {
+      await destination.dispatchEvent('dragenter', { dataTransfer });
+      await destination.dispatchEvent('dragover', { dataTransfer });
+      await destination.dispatchEvent('drop', { dataTransfer });
+    } finally {
+      await dataTransfer.dispose();
+    }
+  };
+
+  await page.locator('#file-input').setInputFiles(textFile('甲.txt', '甲的正文'));
+  await target.selectOption('html');
+  await dropTextFile(page.locator('#file-info'), '乙.txt', '乙的正文');
+  await rows.nth(1).waitFor();
+  assert.match(await rows.nth(0).textContent(), /^甲\.txt/);
+  assert.match(await rows.nth(1).textContent(), /^乙\.txt/);
+  assert.equal(await target.inputValue(), 'html');
+
+  await page.locator('#batch-mode').selectOption('merge');
+  await target.selectOption('html');
+  await rows.nth(1).dragTo(rows.nth(0));
+  assert.match(await rows.nth(0).textContent(), /^乙\.txt/);
+
+  await dropTextFile(page.locator('#batch-file-list'), '丙.txt', '丙的正文');
+  await rows.nth(2).waitFor();
+  assert.equal(await target.inputValue(), 'html');
+  assert.equal(await page.locator('#batch-mode').inputValue(), 'merge');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '开始转换' }).click()
+  ]);
+  assert.equal(download.suggestedFilename(), 'convertkit-merged.html');
+  assert.match((await readDownload(download)).toString('utf8'), /乙的正文[\s\S]*甲的正文[\s\S]*丙的正文/);
+});
+
 test('两行 TXT 导出的 EPUB 正文可按 XHTML 解析且保留原文', async t => {
   const page = await openConverter(t);
   await page.locator('#file-input').setInputFiles(textFile('两行.txt', '第一行 & 甲\r\n第二行 < 乙'));

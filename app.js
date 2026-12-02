@@ -6,6 +6,7 @@ const fileInput = document.getElementById('file-input');
 const fileInfo = document.getElementById('file-info');
 const fileName = document.getElementById('file-name');
 const fileSize = document.getElementById('file-size');
+const addFilesButton = document.getElementById('add-files');
 const removeFileBtn = document.getElementById('remove-file');
 const sourceFormat = document.getElementById('source-format');
 const targetFormat = document.getElementById('target-format');
@@ -108,66 +109,63 @@ function isImageSelection() {
 }
 
 // 点击上传区域
-uploadZone.addEventListener('click', () => {
-  fileInput.click();
-});
+uploadZone.addEventListener('click', openFilePicker);
+addFilesButton.addEventListener('click', openFilePicker);
+
+function openFilePicker() {
+  if (!isConverting) fileInput.click();
+}
 
 // 支持键盘打开文件选择器
 uploadZone.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    fileInput.click();
+    openFilePicker();
   }
 });
 
-// 阻止默认拖拽行为
-['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-  uploadZone.addEventListener(eventName, preventDefaults, false);
-});
-
-function preventDefaults(e) {
-  e.preventDefault();
-  e.stopPropagation();
+function isFileDrag(event) {
+  return event.dataTransfer?.types.includes('Files');
 }
 
-// 拖拽高亮
-['dragenter', 'dragover'].forEach(eventName => {
-  uploadZone.addEventListener(eventName, () => {
-    uploadZone.classList.add('dragover');
-  });
-});
-
-['dragleave', 'drop'].forEach(eventName => {
-  uploadZone.addEventListener(eventName, () => {
-    uploadZone.classList.remove('dragover');
-  });
-});
-
-// 处理拖拽文件
-uploadZone.addEventListener('drop', (e) => {
-  const files = e.dataTransfer.files;
-  if (files.length > 0) {
-    handleFiles(files);
+// 外部文件可放到选择区或已选文件区域。
+for (const dropZone of [uploadZone, fileInfo, batchFileList]) {
+  for (const eventName of ['dragenter', 'dragover']) {
+    dropZone.addEventListener(eventName, event => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = isConverting ? 'none' : 'copy';
+      dropZone.classList.toggle('dragover', !isConverting);
+    });
   }
+  dropZone.addEventListener('dragleave', event => {
+    if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('dragover');
+  });
+  dropZone.addEventListener('drop', event => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    dropZone.classList.remove('dragover');
+    appendFiles(event.dataTransfer.files);
+  });
+}
+
+fileInput.addEventListener('change', () => {
+  appendFiles(fileInput.files);
+  fileInput.value = '';
 });
 
-// 处理文件选择
-fileInput.addEventListener('change', (e) => {
-  if (e.target.files.length > 0) {
-    handleFiles(e.target.files);
-  }
-});
+function appendFiles(fileList) {
+  if (isConverting || !fileList.length) return;
 
-// 处理文件
-function handleFiles(fileList) {
-  if (isConverting) return;
-
-  currentFiles = Array.from(fileList);
+  const hadFiles = currentFiles.length > 0;
+  const previousTarget = targetFormat.selectedOptions[0];
+  currentFiles = currentFiles.concat(Array.from(fileList));
   pageRangeInput.value = '';
-  renderFileSelection();
+  renderFileSelection(previousTarget);
+  if (!hadFiles) addFilesButton.focus({ preventScroll: true });
 }
 
-function renderFileSelection() {
+function renderFileSelection(previousTarget) {
   clearBatchResults();
   const file = currentFiles[0];
 
@@ -192,6 +190,13 @@ function renderFileSelection() {
   batchControls.hidden = currentFiles.length < 2;
   batchSummary.textContent = currentFiles.length > 1 ? '已选 ' + currentFiles.length + ' 个文件' : '';
   updateBatchMode();
+
+  if (previousTarget?.value) {
+    // 提取页面和合并 PDF 共用扩展名，操作名称一致才恢复选择。
+    const matchingTarget = Array.from(targetFormat.options).some(option =>
+      option.value === previousTarget.value && option.text === previousTarget.text);
+    if (matchingTarget) targetFormat.value = previousTarget.value;
+  }
 
   if (!source || extensions.some((item) => !formatOptions[item])) {
     showStatus('列表里有暂不支持的文件格式，请移除后再试', 'error');
@@ -346,14 +351,14 @@ batchFileList.addEventListener('dragstart', event => {
   event.dataTransfer.setData('text/plain', '');
 });
 batchFileList.addEventListener('dragover', event => {
-  if (draggedFileIndex !== null && !isConverting && event.target.closest('li')) {
+  if (!isFileDrag(event) && draggedFileIndex !== null && !isConverting && event.target.closest('li')) {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
   }
 });
 batchFileList.addEventListener('drop', event => {
   const item = event.target.closest('li');
-  if (draggedFileIndex === null || isConverting || !item) return;
+  if (isFileDrag(event) || draggedFileIndex === null || isConverting || !item) return;
   event.preventDefault();
   moveBatchFile(draggedFileIndex, Number(item.dataset.index));
   draggedFileIndex = null;
@@ -390,6 +395,7 @@ function updateConvertButton() {
 function setConversionInProgress(inProgress) {
   isConverting = inProgress;
   fileInput.disabled = inProgress;
+  addFilesButton.disabled = inProgress;
   removeFileBtn.disabled = inProgress;
   batchMode.disabled = inProgress;
   targetFormat.disabled = inProgress || targetFormat.options.length <= 1;

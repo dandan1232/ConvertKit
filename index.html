@@ -42,8 +42,8 @@
             <span class="local-badge">仅本地读取</span>
           </div>
 
+          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png" multiple hidden>
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
-            <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png" multiple hidden>
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path>
@@ -63,7 +63,10 @@
                 </svg>
               </div>
               <div class="file-meta"><p class="file-name" id="file-name"></p><p class="file-size" id="file-size"></p></div>
-              <button class="remove-file" id="remove-file" type="button" aria-label="移除当前文件">移除</button>
+              <div class="file-selection-actions">
+                <button class="add-files" id="add-files" type="button" aria-controls="file-input">继续添加</button>
+                <button class="remove-file" id="remove-file" type="button" aria-label="移除当前文件">移除</button>
+              </div>
             </div>
           </div>
 
