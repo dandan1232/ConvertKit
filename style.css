@@ -251,7 +251,7 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .format-badge { display: flex; align-items: center; }
 select { cursor: pointer; }
 select:disabled { color: var(--muted); background: var(--page); cursor: not-allowed; opacity: 1; }
-.arrow-icon { display: grid; width: 38px; height: 48px; place-items: center; color: var(--blue); }
+.arrow-icon { display: grid; width: 38px; height: 48px; place-items: center; color: var(--blue); pointer-events: none; }
 .arrow-icon svg { width: 23px; height: 23px; }
 
 .convert-button {
@@ -319,7 +319,8 @@ select:disabled { color: var(--muted); background: var(--page); cursor: not-allo
   .local-badge { margin-top: 2px; }
   .upload-zone, .file-info, .file-details { min-height: 205px; }
   .format-selector { grid-template-columns: 1fr; gap: 10px; }
-  .arrow-icon { width: 100%; height: 24px; transform: rotate(90deg); }
+  .arrow-icon { width: 100%; height: 24px; }
+  .arrow-icon svg { transform: rotate(90deg); }
   .trust-strip { grid-template-columns: 1fr; }
   .trust-item + .trust-item { border-top: 1.5px solid var(--line); border-left: 0; }
   .footer { flex-direction: column; gap: 8px; }

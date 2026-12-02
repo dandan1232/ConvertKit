@@ -1,12 +1,13 @@
 {
   "name": "convertkit",
   "version": "1.0.0",
-  "description": "在线文件格式转换工具 - 支持 Markdown、HTML、TXT、EPUB 等格式互转",
+  "description": "在浏览器本地将 PDF 转为 Word，转换 Markdown、HTML 和 TXT，或导出 EPUB",
   "main": "app.js",
   "scripts": {
     "start": "npm run dev",
     "dev": "npx http-server -p 8080 -o",
-    "serve": "npx http-server -p 8080"
+    "serve": "npx http-server -p 8080",
+    "test": "node --test tests/convertkit.test.cjs"
   },
   "repository": {
     "type": "git",
@@ -28,7 +29,8 @@
   },
   "homepage": "https://github.com/dandan1232/ConvertKit#readme",
   "devDependencies": {
-    "http-server": "^14.1.1"
+    "http-server": "^14.1.1",
+    "playwright-core": "^1.55.0"
   },
   "dependencies": {
     "jszip": "^3.10.1"

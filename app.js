@@ -20,8 +20,8 @@ const batchSummary = document.getElementById('batch-summary');
 const batchHint = document.getElementById('batch-hint');
 const batchFileList = document.getElementById('batch-file-list');
 
-let currentFile = null;
 let currentFiles = [];
+let isConverting = false;
 
 const formatOptions = {
   pdf: { label: 'PDF', targets: ['docx'] },
@@ -113,9 +113,14 @@ fileInput.addEventListener('change', (e) => {
 
 // 处理文件
 function handleFiles(fileList) {
+  if (isConverting) return;
+
   currentFiles = Array.from(fileList);
-  currentFile = currentFiles[0] || null;
-  const file = currentFile;
+  renderFileSelection();
+}
+
+function renderFileSelection() {
+  const file = currentFiles[0];
 
   // 显示文件信息
   const totalSize = currentFiles.reduce((sum, item) => sum + item.size, 0);
@@ -164,10 +169,12 @@ function updateBatchMode() {
       .map((file) => formatOptions[normalizeSourceExtension(getFileExtension(file.name))]?.targets || [])
       .reduce((common, targets) => common.filter((target) => targets.includes(target)));
     updateTargetOptions(commonTargets);
-    batchHint.textContent = '每个文件单独转换，最后一次下载全部结果。';
+    batchHint.textContent = commonTargets.length
+      ? '每个文件单独转换，最后一次下载全部结果。'
+      : '这些文件没有共同的目标格式，请分开选择后转换。';
   }
 
-  targetFormat.disabled = targetFormat.options.length <= 1;
+  targetFormat.disabled = isConverting || targetFormat.options.length <= 1;
 }
 
 function renderBatchFileList() {
@@ -197,7 +204,8 @@ function updateTargetOptions(targets) {
 }
 
 function resetSelection() {
-  currentFile = null;
+  if (isConverting) return;
+
   currentFiles = [];
   fileInput.value = '';
 
@@ -218,12 +226,13 @@ removeFileBtn.addEventListener('click', resetSelection);
 
 // 从批量列表中移除单个文件
 batchFileList.addEventListener('click', (event) => {
+  if (isConverting) return;
+
   const removeButton = event.target.closest('button[data-index]');
   if (!removeButton) return;
 
   currentFiles.splice(Number(removeButton.dataset.index), 1);
-  currentFile = currentFiles[0] || null;
-  if (!currentFile) {
+  if (currentFiles.length === 0) {
     resetSelection();
   } else {
     renderFileSelection();
@@ -239,16 +248,29 @@ batchMode.addEventListener('change', () => {
 
 // 更新转换按钮状态
 function updateConvertButton() {
-  convertButton.disabled = !(currentFiles.length > 0 && targetFormat.value);
+  convertButton.disabled = isConverting || !(currentFiles.length > 0 && targetFormat.value);
+}
+
+function setConversionInProgress(inProgress) {
+  isConverting = inProgress;
+  fileInput.disabled = inProgress;
+  removeFileBtn.disabled = inProgress;
+  batchMode.disabled = inProgress;
+  targetFormat.disabled = inProgress || targetFormat.options.length <= 1;
+  batchFileList.querySelectorAll('button').forEach((button) => {
+    button.disabled = inProgress;
+  });
+  updateConvertButton();
 }
 
 // 转换按钮点击
 convertButton.addEventListener('click', async () => {
-  if (!currentFiles.length || !targetFormat.value) return;
+  if (isConverting || !currentFiles.length || !targetFormat.value) return;
 
-  const sourceExt = normalizeSourceExtension(getFileExtension(currentFiles[0].name));
+  const files = currentFiles.slice();
+  const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
-  const isMerge = currentFiles.length > 1 && batchMode.value === 'merge';
+  const isMerge = files.length > 1 && batchMode.value === 'merge';
 
   // 检查是否是相同格式
   if (sourceExt === targetExt) {
@@ -257,13 +279,13 @@ convertButton.addEventListener('click', async () => {
   }
 
   // 显示进度
-  showProgress(isMerge ? '正在合并并转换...' : '正在转换 ' + currentFiles.length + ' 个文件...');
-  convertButton.disabled = true;
+  setConversionInProgress(true);
+  showProgress(isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...');
 
   try {
     const result = isMerge
-      ? await mergeAndConvert(currentFiles, sourceExt, targetExt)
-      : await convertBatchIndividually(currentFiles, targetExt);
+      ? await mergeAndConvert(files, sourceExt, targetExt)
+      : await convertBatchIndividually(files, targetExt);
 
     if (result.success) {
       downloadFile(result.blob, result.filename);
@@ -276,7 +298,7 @@ convertButton.addEventListener('click', async () => {
     console.error('转换错误:', error);
   } finally {
     hideProgress();
-    updateConvertButton();
+    setConversionInProgress(false);
   }
 });
 
@@ -285,7 +307,7 @@ async function convertBatchIndividually(files, targetExt) {
     return await convertFile(files[0], getFileExtension(files[0].name), targetExt);
   }
 
-  const zip = new JSZip();
+  const zip = createZip();
   const usedNames = new Set();
 
   for (const [index, file] of files.entries()) {
@@ -449,85 +471,71 @@ function getMimeType(ext) {
 // ========== 转换函数 ==========
 
 // PDF → DOCX
-async function pdfToDocx(file) {
-  if (typeof pdfjsLib === 'undefined' || typeof docx === 'undefined') {
-    throw new Error('转换组件加载失败，请检查网络后刷新页面');
-  }
-
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-
-  const pdfData = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: pdfData }).promise;
-  const paragraphs = [];
-  let extractedTextLength = 0;
-
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const textContent = await page.getTextContent();
-    const lines = groupPdfTextItems(textContent.items);
-
-    lines.forEach((line, lineIndex) => {
-      extractedTextLength += line.trim().length;
-      paragraphs.push(new docx.Paragraph({
-        children: [new docx.TextRun(line || ' ')],
-        pageBreakBefore: pageNumber > 1 && lineIndex === 0,
-        spacing: { after: 120 }
-      }));
-    });
-  }
-
-  if (extractedTextLength === 0) {
-    throw new Error('未检测到可提取文字；扫描件 PDF 需要先进行 OCR 文字识别');
-  }
-
-  const document = new docx.Document({
-    sections: [{
-      properties: {},
-      children: paragraphs
-    }]
-  });
-
-  return await docx.Packer.toBlob(document);
+function pdfToDocx(file) {
+  return pdfFilesToDocx([file]);
 }
 
-async function pdfFilesToDocx(files) {
-  if (typeof pdfjsLib === 'undefined' || typeof docx === 'undefined') {
-    throw new Error('转换组件加载失败，请检查网络后刷新页面');
+async function readPdfPages(file) {
+  const baseUrl = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+  let pdfjs;
+  try {
+    pdfjs = await import(baseUrl + 'legacy/build/pdf.min.mjs');
+  } catch {
+    throw new Error('PDF 读取组件加载失败，请检查网络后刷新页面');
   }
+  pdfjs.GlobalWorkerOptions.workerSrc = baseUrl + 'legacy/build/pdf.worker.min.mjs';
 
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const task = pdfjs.getDocument({
+    data: await file.arrayBuffer(),
+    cMapUrl: baseUrl + 'cmaps/',
+    standardFontDataUrl: baseUrl + 'standard_fonts/',
+    wasmUrl: baseUrl + 'wasm/'
+  });
 
-  const paragraphs = [];
-  let extractedTextLength = 0;
-
-  for (const [fileIndex, file] of files.entries()) {
-    paragraphs.push(new docx.Paragraph({
-      children: [new docx.TextRun({ text: file.name, bold: true, size: 30 })],
-      pageBreakBefore: fileIndex > 0,
-      spacing: { after: 240 }
-    }));
-
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  try {
+    const pdf = await task.promise;
+    const pages = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const textContent = await page.getTextContent();
-      const lines = groupPdfTextItems(textContent.items);
+      pages.push(groupPdfTextItems(textContent.items));
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
 
+async function pdfFilesToDocx(files) {
+  if (typeof docx === 'undefined') {
+    throw new Error('Word 生成组件加载失败，请检查网络后刷新页面');
+  }
+
+  const paragraphs = [];
+  for (const [fileIndex, file] of files.entries()) {
+    const pages = await readPdfPages(file);
+    if (!pages.some(lines => lines.length > 0)) {
+      const prefix = files.length > 1 ? file.name + '：' : '';
+      throw new Error(prefix + '未检测到可提取的文字，扫描件请先做 OCR 文字识别');
+    }
+
+    if (files.length > 1) {
+      paragraphs.push(new docx.Paragraph({
+        children: [new docx.TextRun({ text: file.name, bold: true, size: 30 })],
+        pageBreakBefore: fileIndex > 0,
+        spacing: { after: 240 }
+      }));
+    }
+
+    pages.forEach((lines, pageIndex) => {
       lines.forEach((line, lineIndex) => {
-        extractedTextLength += line.trim().length;
         paragraphs.push(new docx.Paragraph({
-          children: [new docx.TextRun(line || ' ')],
-          pageBreakBefore: pageNumber > 1 && lineIndex === 0,
+          children: [new docx.TextRun(line)],
+          pageBreakBefore: pageIndex > 0 && lineIndex === 0,
           spacing: { after: 120 }
         }));
       });
-    }
-  }
-
-  if (extractedTextLength === 0) {
-    throw new Error('未检测到可提取文字；扫描件 PDF 需要先进行 OCR 文字识别');
+    });
   }
 
   const document = new docx.Document({
@@ -581,7 +589,7 @@ function groupPdfTextItems(items) {
 // Markdown → HTML
 function mdToHtml(markdown) {
   // 简单的 Markdown 解析（MVP 版本）
-  let html = markdown;
+  let html = markdown.replace(/\r\n?/g, '\n');
 
   // 标题
   html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
@@ -596,11 +604,13 @@ function mdToHtml(markdown) {
   html = html.replace(/__(.+?)__/g, '<strong>$1</strong>');
   html = html.replace(/_(.+?)_/g, '<em>$1</em>');
 
-  // 链接
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
-
-  // 图片
-  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">');
+  // 同时识别链接和图片，避免把图片语法的一部分当作链接。
+  html = html.replace(/(!?)\[([^\]\n]*)\]\(([^)\n]+)\)/g, (match, image, label, url) => {
+    const escapedUrl = escapeHtml(url);
+    return image
+      ? '<img src="' + escapedUrl + '" alt="' + escapeHtml(label) + '">'
+      : '<a href="' + escapedUrl + '">' + label + '</a>';
+  });
 
   // 代码块
   html = html.replace(/```([^`]+)```/g, '<pre><code>$1</code></pre>');
@@ -656,8 +666,8 @@ function mdToTxt(markdown) {
   text = text.replace(/___(.+?)___/g, '$1');
   text = text.replace(/__(.+?)__/g, '$1');
   text = text.replace(/_(.+?)_/g, '$1');
-  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
-  text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '[图片: $2]');
+  text = text.replace(/(!?)\[([^\]\r\n]*)\]\(([^)\r\n]+)\)/g, (match, image, label, url) =>
+    image ? '[图片: ' + (label || url) + ']' : label + ' (' + url + ')');
   text = text.replace(/```[^`]+```/g, '');
   text = text.replace(/`([^`]+)`/g, '$1');
   text = text.replace(/^#+\s+/gm, '');
@@ -667,17 +677,41 @@ function mdToTxt(markdown) {
 
 // HTML → TXT
 function htmlToTxt(html) {
-  const tempDiv = document.createElement('div');
-  tempDiv.innerHTML = html;
-  return tempDiv.textContent || tempDiv.innerText || '';
+  const body = parseHtmlContent(html);
+  const paragraphTags = new Set([
+    'address', 'article', 'aside', 'blockquote', 'div', 'dl', 'dt', 'dd', 'figure',
+    'figcaption', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'main',
+    'nav', 'ol', 'p', 'section', 'table', 'ul'
+  ]);
+
+  function nodeToText(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.textContent.replace(/[ \t\r\n\f]+/g, ' ');
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || node.hidden) return '';
+
+    const tag = node.localName;
+    if (tag === 'br' || tag === 'hr') return '\n';
+    if (tag === 'img') return node.alt || '';
+    if (tag === 'pre') return '\n\n' + node.textContent + '\n\n';
+
+    const content = Array.from(node.childNodes).map(nodeToText).join('');
+    if (paragraphTags.has(tag)) return '\n\n' + content + '\n\n';
+    if (tag === 'li' || tag === 'tr') return '\n' + content + '\n';
+    if (tag === 'td' || tag === 'th') return content + '\t';
+    return content;
+  }
+
+  return Array.from(body.childNodes).map(nodeToText).join('')
+    .replace(/ +\n|\n +/g, '\n')
+    .replace(/\t\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // HTML → Markdown
 function htmlToMd(html) {
-  const tempDiv = document.createElement('div');
-  tempDiv.innerHTML = html;
-
-  let markdown = '';
+  const body = parseHtmlContent(html);
 
   function processNode(node) {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -700,8 +734,14 @@ function htmlToMd(html) {
         case 'b': return `**${content}**`;
         case 'em':
         case 'i': return `*${content}*`;
-        case 'a': return `[${content}](${node.href})`;
-        case 'img': return `![${node.alt || ''}](${node.src})`;
+        case 'a': {
+          const href = node.getAttribute('href');
+          return href ? '[' + content + '](' + href + ')' : content;
+        }
+        case 'img': {
+          const src = node.getAttribute('src');
+          return src ? '![' + node.alt + '](' + src + ')' : node.alt;
+        }
         case 'code': return `\`${content}\``;
         case 'pre': return `\`\`\`\n${content}\n\`\`\`\n\n`;
         case 'ul':
@@ -715,13 +755,13 @@ function htmlToMd(html) {
     return '';
   }
 
-  return processNode(tempDiv).trim();
+  return Array.from(body.childNodes).map(processNode).join('').trim();
 }
 
 // TXT → HTML
 function txtToHtml(text) {
-  const paragraphs = text.split('\n\n').map(p => {
-    return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+  const paragraphs = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map(paragraph => {
+    return '<p>' + escapeHtml(paragraph).replace(/\n/g, '<br>') + '</p>';
   }).join('\n');
 
   return `<!DOCTYPE html>
@@ -772,9 +812,21 @@ async function txtToEpub(text) {
   return await generateEpub('转换文档', html);
 }
 
+function createZip() {
+  if (typeof JSZip === 'undefined') {
+    throw new Error('打包组件加载失败，请检查网络后刷新页面');
+  }
+  return new JSZip();
+}
+
 // EPUB 生成核心
 async function generateEpub(title, htmlContent) {
-  const zip = new JSZip();
+  const zip = createZip();
+  const body = parseHtmlContent(htmlContent);
+  const serializer = new XMLSerializer();
+  const bodyXhtml = Array.from(body.childNodes)
+    .map(node => serializer.serializeToString(node))
+    .join('');
 
   // 1. mimetype 文件（必须是第一个文件，无压缩）
   zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
@@ -855,9 +907,13 @@ async function generateEpub(title, htmlContent) {
   </style>
 </head>
 <body>
-${extractBodyContent(htmlContent)}
+${bodyXhtml}
 </body>
 </html>`;
+  const parsedContent = new DOMParser().parseFromString(contentXhtml, 'application/xhtml+xml');
+  if (parsedContent.documentElement.localName !== 'html' || parsedContent.querySelector('parsererror')) {
+    throw new Error('正文包含 EPUB 无法识别的内容，请检查原文件格式');
+  }
   zip.folder('OEBPS').file('content.xhtml', contentXhtml);
 
   // 生成 EPUB 文件
@@ -871,18 +927,21 @@ ${extractBodyContent(htmlContent)}
   return blob;
 }
 
-// 提取 HTML body 内容
+// 在隔离的模板中解析 HTML，使转换时的标记保持非活动状态。
+function parseHtmlContent(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll(
+    'base, embed, iframe, link, meta, noscript, object, script, style, template, title'
+  ).forEach(node => node.remove());
+  return template.content;
+}
+
+// 提取 HTML 正文片段以供合并。
 function extractBodyContent(html) {
-  const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-  if (bodyMatch) {
-    return bodyMatch[1];
-  }
-  // 如果没有 body 标签，返回整个内容
-  return html.replace(/<\/?html[^>]*>/gi, '')
-             .replace(/<\/?head[^>]*>/gi, '')
-             .replace(/<title[^>]*>[\s\S]*?<\/title>/gi, '')
-             .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-             .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+  const template = document.createElement('template');
+  template.content.append(parseHtmlContent(html));
+  return template.innerHTML;
 }
 
 // XML 转义
