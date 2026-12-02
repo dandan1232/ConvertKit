@@ -17,6 +17,7 @@ const statusMessage = document.getElementById('status-message');
 const batchControls = document.getElementById('batch-controls');
 const batchMode = document.getElementById('batch-mode');
 const batchModeField = document.getElementById('batch-mode-field');
+const mergeModeOption = batchMode.querySelector('option[value="merge"]');
 const batchSummary = document.getElementById('batch-summary');
 const batchHint = document.getElementById('batch-hint');
 const batchFileList = document.getElementById('batch-file-list');
@@ -38,6 +39,7 @@ const libraryLoads = new Map();
 const formatOptions = {
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片（JPG / PNG）', targets: ['pdf'] },
+  docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },
   md: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
   markdown: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
   html: { label: 'HTML', targets: ['md', 'txt', 'epub'] },
@@ -206,7 +208,12 @@ function updateBatchMode() {
   const firstTargets = formatOptions[extensions[0]]?.targets || [];
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
   const imagesOnly = sameExtension && extensions[0] === 'jpg';
+  const hasWordFiles = extensions.includes('docx');
   batchModeField.hidden = imagesOnly;
+  mergeModeOption.disabled = hasWordFiles;
+  if (currentFiles.length > 1 && hasWordFiles && batchMode.value === 'merge') {
+    batchMode.value = 'individual';
+  }
 
   if (imagesOnly) {
     updateTargetOptions(['pdf'], '合成 PDF');
@@ -640,6 +647,10 @@ async function convertFile(file, sourceExt, targetExt) {
     // PDF 相关
     'pdf_to_docx': pdfToDocx,
 
+    // Word 相关
+    'docx_to_md': docxToMarkdown,
+    'docx_to_txt': docxToText,
+
     // Markdown 相关
     'md_to_html': mdToHtml,
     'markdown_to_html': mdToHtml,
@@ -673,7 +684,7 @@ async function convertFile(file, sourceExt, targetExt) {
   }
 
   try {
-    const input = sourceExt === 'pdf' ? file : await readFileAsText(file);
+    const input = sourceExt === 'pdf' || sourceExt === 'docx' ? file : await readFileAsText(file);
     const converted = await converter(input);
     let blob;
 

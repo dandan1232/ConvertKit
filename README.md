@@ -18,6 +18,7 @@
 | 源格式 | 目标格式 |
 |--------|----------|
 | PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字) |
+| Word (.docx) | Markdown, TXT |
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB |
@@ -29,7 +30,7 @@ PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识�
 
 ### 直接打开
 
-用浏览器打开项目中的 `index.html` 即可开始。首次使用 PDF、EPUB 或批量 ZIP 功能时需联网加载转换库，文件由浏览器本地处理。
+用浏览器打开项目中的 `index.html` 即可开始。首次使用 Word、PDF、EPUB 或批量 ZIP 功能时需联网加载转换库，文件由浏览器本地处理。
 
 ### 通过本地 HTTP 服务运行
 
@@ -57,12 +58,15 @@ npm run serve
 
 图片转 PDF 支持同时选择 JPG、JPEG 和 PNG。每张图占一页，按列表顺序生成 PDF。页面选用横向或竖向 A4，图片等比居中。
 
+Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文本时会保留文字和段落。多份 `.docx` 可逐个处理，图片和复杂版式不参与文本导出。
+
 ## 技术栈
 
 - **HTML5 / CSS3** - 现代响应式界面
 - **Vanilla JavaScript** - 无框架依赖
 - **PDF.js / docx** - 提取 PDF 文字并生成 Word 文件
 - **PDF-LIB** - 合并 PDF、提取页面和将图片合成 PDF
+- **Mammoth** - 读取 DOCX 中的文字和基础格式
 - **JSZip** - 生成 EPUB 和批量下载的 ZIP 文件
 
 ## 测试
@@ -74,12 +78,12 @@ npm install
 npm test
 ```
 
-测试使用本机浏览器，覆盖手机宽度下的触摸下载、移除批量文件后的界面刷新，以及导出的 EPUB 正文。依赖安装完成后可离线运行。若浏览器安装在自定义位置，请将环境变量 `CHROMIUM_PATH` 设为浏览器可执行文件的绝对路径，再运行 `npm test`。
+测试使用本机浏览器，覆盖触摸下载、批量结果与重试，以及 PDF、图片、Word 和 EPUB 的导出。依赖安装完成后可离线运行。若浏览器安装在自定义位置，请将环境变量 `CHROMIUM_PATH` 设为浏览器可执行文件的绝对路径，再运行 `npm test`。
 
 ## 路线图
 
 - [x] PDF 文本提取并生成 Word (PDF → DOCX)
-- [ ] Word 文档支持 (DOCX ↔ 其他格式)
+- [x] Word 文本导出 (DOCX → Markdown / TXT)
 - [x] 批量转换与同类文件合并
 - [ ] 转换历史记录
 - [ ] 自定义 EPUB 元数据

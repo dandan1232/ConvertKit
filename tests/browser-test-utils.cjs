@@ -10,10 +10,12 @@ const projectFiles = new Map([
   ['/', 'index.html'],
   ['/app.js', 'app.js'],
   ['/pdf-tools.js', 'pdf-tools.js'],
+  ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);
 const jszipScript = require.resolve('jszip/dist/jszip.min.js');
 const pdfLibScript = require.resolve('pdf-lib/dist/pdf-lib.min.js');
+const mammothScript = require.resolve('mammoth/mammoth.browser.min.js');
 
 let browser;
 
@@ -39,7 +41,7 @@ after(async () => {
   if (browser) await browser.close();
 });
 
-async function openConverter(t, contextOptions, { preparePage, extraFiles = new Map() } = {}) {
+async function openConverter(t, contextOptions, { preparePage } = {}) {
   const context = await browser.newContext({ acceptDownloads: true, ...contextOptions });
   t.after(() => context.close());
 
@@ -47,15 +49,13 @@ async function openConverter(t, contextOptions, { preparePage, extraFiles = new 
   page.setDefaultTimeout(8_000);
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    const extraFile = extraFiles.get(url.href);
-    if (extraFile) return route.fulfill({ path: extraFile });
-
     const projectFile = projectFiles.get(url.pathname);
     if (url.origin === new URL(homeUrl).origin && projectFile) {
       return route.fulfill({ path: path.join(projectRoot, projectFile) });
     }
     if (/\/jszip(?:\.min)?\.js$/.test(url.pathname)) return route.fulfill({ path: jszipScript });
     if (url.pathname.endsWith('/pdf-lib.min.js')) return route.fulfill({ path: pdfLibScript });
+    if (url.pathname.endsWith('/mammoth.browser.min.js')) return route.fulfill({ path: mammothScript });
     return route.abort();
   });
 
