@@ -128,7 +128,7 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 
 .chip-pdf, .chip-epub { background: var(--pink); transform: rotate(-3deg); }
 .chip-md, .chip-word { background: var(--yellow); transform: rotate(2deg); }
-.chip-html, .chip-txt { background: var(--mint); transform: rotate(-1deg); }
+.chip-html, .chip-txt, .chip-image { background: var(--mint); transform: rotate(-1deg); }
 
 .converter-card {
   position: relative;

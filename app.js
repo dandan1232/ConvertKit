@@ -16,6 +16,7 @@ const progressText = document.getElementById('progress-text');
 const statusMessage = document.getElementById('status-message');
 const batchControls = document.getElementById('batch-controls');
 const batchMode = document.getElementById('batch-mode');
+const batchModeField = document.getElementById('batch-mode-field');
 const batchSummary = document.getElementById('batch-summary');
 const batchHint = document.getElementById('batch-hint');
 const batchFileList = document.getElementById('batch-file-list');
@@ -36,6 +37,7 @@ const libraryLoads = new Map();
 
 const formatOptions = {
   pdf: { label: 'PDF', targets: ['docx'] },
+  jpg: { label: '图片（JPG / PNG）', targets: ['pdf'] },
   md: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
   markdown: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
   html: { label: 'HTML', targets: ['md', 'txt', 'epub'] },
@@ -94,7 +96,13 @@ function getFileExtension(filename) {
 function normalizeSourceExtension(extension) {
   if (extension === 'markdown') return 'md';
   if (extension === 'htm') return 'html';
+  if (extension === 'jpeg' || extension === 'png') return 'jpg';
   return extension;
+}
+
+function isImageSelection() {
+  return currentFiles.length > 0 && currentFiles.every(file =>
+    normalizeSourceExtension(getFileExtension(file.name)) === 'jpg');
 }
 
 // 点击上传区域
@@ -197,8 +205,13 @@ function updateBatchMode() {
   const sameExtension = extensions.length > 0 && extensions.every((item) => item === extensions[0]);
   const firstTargets = formatOptions[extensions[0]]?.targets || [];
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
+  const imagesOnly = sameExtension && extensions[0] === 'jpg';
+  batchModeField.hidden = imagesOnly;
 
-  if (currentFiles.length < 2 || batchMode.value === 'merge') {
+  if (imagesOnly) {
+    updateTargetOptions(['pdf'], '合成 PDF');
+    batchHint.textContent = '每张图片占一页，可拖动或使用上下移动按钮调整顺序。';
+  } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
     const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
     const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
     updateTargetOptions(sameExtension ? targets : [], pdfLabel);
@@ -221,7 +234,7 @@ function updateBatchMode() {
 
 function renderBatchFileList() {
   batchFileList.replaceChildren();
-  const canReorder = currentFiles.length > 1 && batchMode.value === 'merge';
+  const canReorder = currentFiles.length > 1 && (batchMode.value === 'merge' || isImageSelection());
   currentFiles.forEach((file, index) => {
     const item = document.createElement('li');
     const name = document.createElement('span');
@@ -357,10 +370,12 @@ batchMode.addEventListener('change', () => {
 // 更新转换按钮状态
 function updateConvertButton() {
   const pdfOutput = targetFormat.value === 'pdf';
-  const extracting = pdfOutput && currentFiles.length === 1;
+  const imageOutput = pdfOutput && isImageSelection();
+  const extracting = pdfOutput && !imageOutput && currentFiles.length === 1;
   pageRangeField.hidden = !extracting;
   pageRangeInput.disabled = isConverting || !extracting;
-  convertButtonLabel.textContent = pdfOutput ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
+  convertButtonLabel.textContent = imageOutput ? '生成 PDF'
+    : pdfOutput ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
   convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
     || (extracting && !pageRangeInput.value.trim());
 }
@@ -385,12 +400,15 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
-  const isMerge = files.length > 1 && batchMode.value === 'merge';
+  const imageOutput = sourceExt === 'jpg' && targetExt === 'pdf';
+  const isMerge = !imageOutput && files.length > 1 && batchMode.value === 'merge';
   const pageRange = pageRangeInput.value;
-  const isBatch = files.length > 1 && !isMerge;
+  const isBatch = files.length > 1 && !isMerge && !imageOutput;
 
   clearBatchResults();
-  await runConversion(isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...', async () => {
+  const progressMessage = imageOutput ? '正在生成 PDF...'
+    : isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...';
+  await runConversion(progressMessage, async () => {
     if (isBatch) {
       currentBatch = { targetExt, entries: await convertBatchIndividually(files, targetExt) };
       renderBatchResults();
@@ -399,7 +417,13 @@ convertButton.addEventListener('click', async () => {
     }
 
     let result;
-    if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
+    if (imageOutput) {
+      result = {
+        success: true,
+        blob: await imagesToPdf(files),
+        filename: files.length === 1 ? files[0].name.replace(/\.[^.]+$/i, '.pdf') : 'convertkit-images.pdf'
+      };
+    } else if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
       result = {
         success: true,
         blob: await extractPdfPages(files[0], pageRange),

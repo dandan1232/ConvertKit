@@ -100,3 +100,32 @@ test('从转换器拖动调整 PDF 顺序并提取指定页面', async t => {
   const extractedPdf = await PDFDocument.load(await readDownload(extracted));
   assert.deepEqual(extractedPdf.getPages().map(pdfPage => pdfPage.getHeight()), [320, 310]);
 });
+
+test('手机上混选 JPG 和 PNG 时可调整顺序并合成一份 PDF', async t => {
+  const page = await openConverter(t, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const [jpg, png] = await page.evaluate(() => {
+    function imageData(width, height, mime) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').fillRect(0, 0, width, height);
+      return canvas.toDataURL(mime).split(',')[1];
+    }
+    return [imageData(8, 4, 'image/jpeg'), imageData(4, 8, 'image/png')];
+  });
+  await page.locator('#file-input').setInputFiles([
+    { name: '横图.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg, 'base64') },
+    { name: '竖图.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }
+  ]);
+  assert.equal(await page.locator('#batch-mode').isHidden(), true);
+  await page.getByRole('button', { name: '上移 竖图.png' }).tap();
+  await page.locator('#target-format').selectOption('pdf');
+  assert.equal(await page.locator('#page-range').isHidden(), true);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '生成 PDF' }).tap()
+  ]);
+  assert.equal(download.suggestedFilename(), 'convertkit-images.pdf');
+  const pdf = await PDFDocument.load(await readDownload(download));
+  assert.deepEqual(pdf.getPages().map(sheet => sheet.getWidth() > sheet.getHeight()), [false, true]);
+});

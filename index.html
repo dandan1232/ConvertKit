@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="无需上传文件，在浏览器中快速完成 PDF、Markdown、HTML 与 TXT 格式转换。">
+  <meta name="description" content="无需上传文件，在浏览器中处理 PDF、图片、Markdown、HTML 和 TXT。">
   <title>ConvertKit - 轻快的本地文件转换工具</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -32,6 +32,7 @@
             <span class="format-chip chip-pdf">PDF</span><span class="format-chip chip-md">MD</span>
             <span class="format-chip chip-html">HTML</span><span class="format-chip chip-word">WORD</span>
             <span class="format-chip chip-epub">EPUB</span><span class="format-chip chip-txt">TXT</span>
+            <span class="format-chip chip-image">JPG / PNG</span>
           </div>
         </div>
 
@@ -42,7 +43,7 @@
           </div>
 
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
-            <input type="file" id="file-input" accept=".pdf,.md,.markdown,.txt,.html,.htm" multiple hidden>
+            <input type="file" id="file-input" accept=".pdf,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png" multiple hidden>
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path>
@@ -72,11 +73,13 @@
               <span class="batch-summary" id="batch-summary"></span>
             </div>
             <ul class="batch-file-list" id="batch-file-list" aria-label="已选择的文件"></ul>
-            <label class="batch-mode-label" for="batch-mode">怎么处理这些文件？</label>
-            <select id="batch-mode">
-              <option value="individual">逐个转换（打包成 ZIP）</option>
-              <option value="merge">合并后转换成一个文件</option>
-            </select>
+            <div id="batch-mode-field">
+              <label class="batch-mode-label" for="batch-mode">怎么处理这些文件？</label>
+              <select id="batch-mode">
+                <option value="individual">逐个转换（打包成 ZIP）</option>
+                <option value="merge">合并后转换成一个文件</option>
+              </select>
+            </div>
             <p class="batch-hint" id="batch-hint">逐个转换，成功的文件可以一起打包下载。</p>
           </div>
 

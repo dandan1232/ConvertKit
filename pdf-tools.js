@@ -5,30 +5,73 @@ async function mergePdfFiles(files) {
     throw new Error('请选择至少两个 PDF 文件');
   }
 
-  const { PDFDocument, EncryptedPDFError } = await loadBrowserLibrary(
-    PDF_TOOLS_LIBRARY_URL,
-    'PDFLib',
-    'PDF 处理组件'
-  );
+  const { PDFDocument, EncryptedPDFError } = await loadPdfToolLibrary();
   const output = await PDFDocument.create();
   for (const file of files) {
     const source = await loadPdfToolFile(file, PDFDocument, EncryptedPDFError);
     await copyPdfToolPages(output, source, source.getPageIndices(), file.name);
   }
 
-  return new Blob([await output.save()], { type: 'application/pdf' });
+  return await savePdfToolDocument(output);
 }
 
 async function extractPdfPages(file, pageRange) {
-  const { PDFDocument, EncryptedPDFError } = await loadBrowserLibrary(
-    PDF_TOOLS_LIBRARY_URL,
-    'PDFLib',
-    'PDF 处理组件'
-  );
+  const { PDFDocument, EncryptedPDFError } = await loadPdfToolLibrary();
   const source = await loadPdfToolFile(file, PDFDocument, EncryptedPDFError);
   const indices = parsePdfPageRange(pageRange, source.getPageCount());
   const output = await PDFDocument.create();
   await copyPdfToolPages(output, source, indices, file.name);
+  return await savePdfToolDocument(output);
+}
+
+async function imagesToPdf(files) {
+  if (!files.length) {
+    throw new Error('请至少选择一张 JPG 或 PNG 图片');
+  }
+
+  const { PDFDocument, PageSizes, rgb } = await loadPdfToolLibrary();
+  const output = await PDFDocument.create();
+  const [a4Width, a4Height] = PageSizes.A4;
+  const margin = 24;
+
+  for (const file of files) {
+    const extension = file.name.match(/\.(jpe?g|png)$/i)?.[1].toLowerCase();
+    if (!extension) {
+      throw new Error('“' + file.name + '”的格式不支持，请选择 JPG 或 PNG 图片');
+    }
+
+    const bytes = await readPdfToolFileBytes(file);
+    let image;
+    try {
+      image = extension === 'png' ? await output.embedPng(bytes) : await output.embedJpg(bytes);
+      if (image.width < 1 || image.height < 1) {
+        throw new Error('无效的图片尺寸');
+      }
+      await image.embed();
+    } catch {
+      throw new Error('无法读取“' + file.name + '”的图片内容，文件可能已损坏或与扩展名不符');
+    }
+
+    const page = output.addPage(image.width > image.height ? [a4Height, a4Width] : [a4Width, a4Height]);
+    const { width: pageWidth, height: pageHeight } = page.getSize();
+    const { width, height } = image.scaleToFit(pageWidth - margin * 2, pageHeight - margin * 2);
+    page.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: rgb(1, 1, 1) });
+    page.drawImage(image, {
+      x: (pageWidth - width) / 2,
+      y: (pageHeight - height) / 2,
+      width,
+      height
+    });
+  }
+
+  return await savePdfToolDocument(output);
+}
+
+function loadPdfToolLibrary() {
+  return loadBrowserLibrary(PDF_TOOLS_LIBRARY_URL, 'PDFLib', 'PDF 处理组件');
+}
+
+async function savePdfToolDocument(output) {
   return new Blob([await output.save()], { type: 'application/pdf' });
 }
 
@@ -63,14 +106,16 @@ function parsePdfPageRange(pageRange, pageCount) {
   return Array.from(indices);
 }
 
-async function loadPdfToolFile(file, PDFDocument, EncryptedPDFError) {
-  let bytes;
+async function readPdfToolFileBytes(file) {
   try {
-    bytes = await file.arrayBuffer();
+    return await file.arrayBuffer();
   } catch {
     throw new Error('无法读取“' + file.name + '”，请重新选择文件');
   }
+}
 
+async function loadPdfToolFile(file, PDFDocument, EncryptedPDFError) {
+  const bytes = await readPdfToolFileBytes(file);
   let source;
   let pageCount;
   try {

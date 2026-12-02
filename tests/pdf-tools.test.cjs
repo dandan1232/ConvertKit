@@ -7,21 +7,42 @@ const pdfLib = require('pdf-lib');
 
 const scriptPath = path.join(__dirname, '..', 'pdf-tools.js');
 const script = readFileSync(scriptPath, 'utf8');
+const libraryScript = new vm.Script(readFileSync(require.resolve('pdf-lib/dist/pdf-lib.min.js'), 'utf8'));
+
+// 2 × 4 的 PNG 和 4 × 2 的 JPG 都由单色测试图生成。
+const portraitPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAYAAACk7+45AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAARSURBVBhXY/hfH/AfhBlwMwCUPxZpsGse9AAAAABJRU5ErkJggg==',
+  'base64'
+);
+const landscapeJpg = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/' +
+  '2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAQDASIAAhEBAxEB/' +
+  '8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAk' +
+  'M2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKz' +
+  'tLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgEC' +
+  'BAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpj' +
+  'ZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+' +
+  'Pn6/9oADAMBAAIRAxEAPwD1Wiiivwc/rU//2Q==',
+  'base64'
+);
 
 function loadPdfTools() {
   const libraryRequests = [];
   const context = vm.createContext({
-    Array,
+    ArrayBuffer,
     Blob,
+    setTimeout,
     loadBrowserLibrary: async (...request) => {
       libraryRequests.push(request);
-      return pdfLib;
+      return context.PDFLib;
     }
   });
+  libraryScript.runInContext(context);
   vm.runInContext(script, context, { filename: scriptPath });
   return {
     mergePdfFiles: context.mergePdfFiles,
     extractPdfPages: context.extractPdfPages,
+    imagesToPdf: context.imagesToPdf,
     libraryRequests
   };
 }
@@ -104,4 +125,55 @@ test('PDF 文件读取失败时提示对应文件名和原因', async () => {
   await assert.rejects(extractPdfPages(corrupt, '1'), /损坏文档\.pdf.*损坏/);
   await assert.rejects(extractPdfPages(empty, '1'), /无页面\.pdf.*没有可用页面/);
   await assert.rejects(mergePdfFiles([normal]), /至少两个 PDF/);
+});
+
+test('混合 JPG、JPEG、PNG 按选择顺序排成 A4，保留比例和白边', async () => {
+  const { imagesToPdf } = loadPdfTools();
+  const result = await imagesToPdf([
+    new File([landscapeJpg], '横图.JPG', { type: 'image/jpeg' }),
+    new File([portraitPng], '竖图.png', { type: 'image/png' }),
+    new File([landscapeJpg], '别名.jpeg', { type: 'image/jpeg' })
+  ]);
+  assert.ok(result instanceof Blob);
+  assert.equal(result.type, 'application/pdf');
+
+  const pdf = await pdfLib.PDFDocument.load(await result.arrayBuffer());
+  const [a4Width, a4Height] = pdfLib.PageSizes.A4;
+  const pages = pdf.getPages();
+  assert.deepEqual(pages.map(page => page.getSize()), [
+    { width: a4Height, height: a4Width },
+    { width: a4Width, height: a4Height },
+    { width: a4Height, height: a4Width }
+  ]);
+
+  for (const [index, page] of pages.entries()) {
+    const contents = page.node.Contents();
+    const stream = pdf.context.lookup(contents.get(0));
+    const instructions = Buffer.from(pdfLib.decodePDFRawStream(stream).decode()).toString('ascii');
+    assert.match(instructions, /1 1 1 rg/);
+    assert.equal(Array.from(instructions.matchAll(/ Do\b/g)).length, 1);
+    const matrices = instructions.split('\n')
+      .filter(line => line.endsWith(' cm'))
+      .map(line => line.split(' ').slice(0, 6).map(Number));
+    const translation = matrices.find(([, , , , x, y]) => x > 0 && y > 0);
+    const scale = matrices.find(([width, , , height]) => width > 1 && height > 1);
+    assert.ok(translation && scale);
+    const [, , , , x, y] = translation;
+    const [width, , , height] = scale;
+    assert.equal(width / height, index === 1 ? 0.5 : 2);
+    assert.equal(width + x * 2, page.getWidth());
+    assert.equal(height + y * 2, page.getHeight());
+  }
+});
+
+test('图片转 PDF 对损坏及不支持的文件提示具体文件名', async () => {
+  const { imagesToPdf } = loadPdfTools();
+  const valid = new File([portraitPng], '有效图片.png', { type: 'image/png' });
+  const corrupt = new File(['not a JPG'], '损坏图片.jpg', { type: 'image/jpeg' });
+  const mismatch = new File([landscapeJpg], '改错扩展名.png', { type: 'image/png' });
+  const unsupported = new File([portraitPng], '格式不支持.webp', { type: 'image/webp' });
+  await assert.rejects(imagesToPdf([valid, corrupt]), /损坏图片\.jpg.*损坏/);
+  await assert.rejects(imagesToPdf([valid, mismatch]), /改错扩展名\.png.*扩展名/);
+  await assert.rejects(imagesToPdf([unsupported]), /格式不支持\.webp.*不支持/);
+  await assert.rejects(imagesToPdf([]), /至少选择一张/);
 });

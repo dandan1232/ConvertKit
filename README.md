@@ -21,6 +21,7 @@
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB |
+| 图片 (.jpg/.jpeg/.png) | PDF |
 
 PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识别，扫描件的 PDF 合并和提取页面可直接使用。
 
@@ -54,11 +55,14 @@ npm run serve
 
 逐个转换时，结果清单会列出每个文件的状态。全部成功时会自动下载 ZIP。部分失败时，可以下载成功的文件，或在失败项旁点「重试」。
 
+图片转 PDF 支持同时选择 JPG、JPEG 和 PNG。每张图占一页，按列表顺序生成 PDF。页面选用横向或竖向 A4，图片等比居中。
+
 ## 技术栈
 
 - **HTML5 / CSS3** - 现代响应式界面
 - **Vanilla JavaScript** - 无框架依赖
 - **PDF.js / docx** - 提取 PDF 文字并生成 Word 文件
+- **PDF-LIB** - 合并 PDF、提取页面和将图片合成 PDF
 - **JSZip** - 生成 EPUB 和批量下载的 ZIP 文件
 
 ## 测试
