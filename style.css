@@ -233,6 +233,11 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .batch-file-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .batch-file-list button { flex: 0 0 auto; color: var(--error); background: transparent; border: 0; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
 .batch-file-list button:hover { text-decoration: underline; }
+.batch-file-list li[draggable="true"] { cursor: grab; }
+.batch-file-actions { display: flex; flex: 0 0 auto; gap: 5px; }
+.batch-file-actions button { min-height: 28px; padding: 3px 4px; }
+.batch-file-actions button:not([data-action="remove"]) { color: var(--ink); }
+.batch-file-actions button:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
 .batch-mode-label { display: block; margin-bottom: 7px; font-size: 0.78rem; font-weight: 800; }
 .batch-controls select { border-color: color-mix(in oklch, var(--ink) 55%, var(--yellow)); }
 .batch-hint { margin-top: 9px; color: oklch(38% 0.055 91); font-size: 0.76rem; line-height: 1.5; }
@@ -247,7 +252,10 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 
 .format-group { min-width: 0; }
 .format-group label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
-.format-badge, select { width: 100%; height: 48px; padding: 0 14px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; font-weight: 750; }
+.format-badge, select, #page-range { width: 100%; height: 48px; padding: 0 14px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; font-weight: 750; }
+.page-range-field { margin-bottom: 20px; }
+.page-range-field .batch-hint { color: var(--muted); }
+#page-range:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 .format-badge { display: flex; align-items: center; }
 select { cursor: pointer; }
 select:disabled { color: var(--muted); background: var(--page); cursor: not-allowed; opacity: 1; }

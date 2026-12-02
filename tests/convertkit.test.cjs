@@ -4,15 +4,18 @@ const path = require('node:path');
 const { before, after, test } = require('node:test');
 const JSZip = require('jszip');
 const { chromium } = require('playwright-core');
+const { PDFDocument } = require('pdf-lib');
 
 const homeUrl = 'http://convertkit.test/';
 const projectRoot = path.resolve(__dirname, '..');
 const pageFiles = new Map([
   ['/', 'index.html'],
   ['/app.js', 'app.js'],
+  ['/pdf-tools.js', 'pdf-tools.js'],
   ['/style.css', 'style.css']
 ]);
 const jszipScript = require.resolve('jszip/dist/jszip.min.js');
+const pdfLibScript = require.resolve('pdf-lib/dist/pdf-lib.min.js');
 
 let browser;
 
@@ -54,6 +57,10 @@ async function openConverter(t, options) {
 
     if (/\/jszip(?:\.min)?\.js$/.test(url.pathname)) {
       return route.fulfill({ path: jszipScript });
+    }
+
+    if (url.pathname.endsWith('/pdf-lib.min.js')) {
+      return route.fulfill({ path: pdfLibScript });
     }
 
     return route.abort();
@@ -132,4 +139,40 @@ test('两行 TXT 导出的 EPUB 正文可按 XHTML 解析且保留原文', async
   assert.equal(parsed.hasParserError, false);
   assert.equal(parsed.bodyText, '第一行 & 甲第二行 < 乙');
   assert.equal(parsed.lineBreaks, 1);
+});
+
+test('从转换器拖动调整 PDF 顺序并提取指定页面', async t => {
+  const page = await openConverter(t);
+  const pdfFile = async (name, heights) => {
+    const pdf = await PDFDocument.create();
+    heights.forEach(height => pdf.addPage([300, height]));
+    return { name, mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+  };
+  const first = await pdfFile('第一份.pdf', [310, 320]);
+  const second = await pdfFile('第二份.pdf', [330]);
+  const input = page.locator('#file-input');
+  const target = page.locator('#target-format');
+  await input.setInputFiles([first, second]);
+  await page.locator('#batch-mode').selectOption('merge');
+  await target.selectOption('pdf');
+  const rows = page.locator('#batch-file-list li');
+  await rows.nth(1).dragTo(rows.nth(0));
+  assert.match(await rows.nth(0).textContent(), /^第二份\.pdf/);
+
+  const [merged] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '合并 PDF' }).click()
+  ]);
+  const mergedPdf = await PDFDocument.load(await readDownload(merged));
+  assert.deepEqual(mergedPdf.getPages().map(pdfPage => pdfPage.getHeight()), [330, 310, 320]);
+
+  await page.locator('#remove-file').click();
+  await input.setInputFiles(first);
+  await target.selectOption('pdf');
+  const extract = page.getByRole('button', { name: '提取页面' });
+  assert.equal(await extract.isDisabled(), true);
+  await page.getByLabel('要提取的页码').fill('2, 1-2');
+  const [extracted] = await Promise.all([page.waitForEvent('download'), extract.click()]);
+  const extractedPdf = await PDFDocument.load(await readDownload(extracted));
+  assert.deepEqual(extractedPdf.getPages().map(pdfPage => pdfPage.getHeight()), [320, 310]);
 });

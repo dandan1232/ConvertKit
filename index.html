@@ -91,8 +91,14 @@
             </div>
           </div>
 
+          <div class="page-range-field" id="page-range-field" hidden>
+            <label class="batch-mode-label" for="page-range">要提取的页码</label>
+            <input id="page-range" type="text" autocomplete="off" spellcheck="false" aria-describedby="page-range-hint">
+            <p class="batch-hint" id="page-range-hint">用逗号分隔页码，用短横线选连续页，例如 1-3, 7。</p>
+          </div>
+
           <button class="convert-button" id="convert-button" type="button" disabled>
-            <span>开始转换</span>
+            <span id="convert-button-label">开始转换</span>
             <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path><path d="m14 7 5 5-5 5"></path></svg>
           </button>
 
@@ -118,6 +124,7 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="pdf-tools.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

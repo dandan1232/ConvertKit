@@ -19,9 +19,14 @@ const batchMode = document.getElementById('batch-mode');
 const batchSummary = document.getElementById('batch-summary');
 const batchHint = document.getElementById('batch-hint');
 const batchFileList = document.getElementById('batch-file-list');
+const pageRangeField = document.getElementById('page-range-field');
+const pageRangeInput = document.getElementById('page-range');
+const convertButtonLabel = document.getElementById('convert-button-label');
 
 let currentFiles = [];
 let isConverting = false;
+let draggedFileIndex = null;
+const libraryLoads = new Map();
 
 const formatOptions = {
   pdf: { label: 'PDF', targets: ['docx'] },
@@ -39,6 +44,32 @@ const targetLabels = {
   docx: 'Word (DOCX)',
   epub: 'EPUB'
 };
+
+function loadBrowserLibrary(url, globalName, componentLabel) {
+  if (globalThis[globalName]) return Promise.resolve(globalThis[globalName]);
+  if (!libraryLoads.has(url)) {
+    const loading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = () => {
+        if (globalThis[globalName]) {
+          resolve(globalThis[globalName]);
+        } else {
+          reject(new Error(componentLabel + '加载失败，请检查网络后重试'));
+        }
+      };
+      script.onerror = () => reject(new Error(componentLabel + '加载失败，请检查网络后重试'));
+      script.addEventListener('load', () => script.remove());
+      script.addEventListener('error', () => script.remove());
+      document.head.append(script);
+    }).catch(error => {
+      libraryLoads.delete(url);
+      throw error;
+    });
+    libraryLoads.set(url, loading);
+  }
+  return libraryLoads.get(url);
+}
 
 // 文件大小格式化
 function formatFileSize(bytes) {
@@ -116,6 +147,7 @@ function handleFiles(fileList) {
   if (isConverting) return;
 
   currentFiles = Array.from(fileList);
+  pageRangeInput.value = '';
   renderFileSelection();
 }
 
@@ -142,7 +174,6 @@ function renderFileSelection() {
 
   batchControls.hidden = currentFiles.length < 2;
   batchSummary.textContent = currentFiles.length > 1 ? '已选 ' + currentFiles.length + ' 个文件' : '';
-  renderBatchFileList();
   updateBatchMode();
 
   if (!source || extensions.some((item) => !formatOptions[item])) {
@@ -158,11 +189,14 @@ function updateBatchMode() {
   const extensions = currentFiles.map((file) => normalizeSourceExtension(getFileExtension(file.name)));
   const sameExtension = extensions.length > 0 && extensions.every((item) => item === extensions[0]);
   const firstTargets = formatOptions[extensions[0]]?.targets || [];
+  const pdfOutput = sameExtension && extensions[0] === 'pdf';
 
   if (currentFiles.length < 2 || batchMode.value === 'merge') {
-    updateTargetOptions(sameExtension ? firstTargets : []);
+    const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
+    const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
+    updateTargetOptions(sameExtension ? targets : [], pdfLabel);
     batchHint.textContent = sameExtension
-      ? '按选择顺序合并内容，生成一个文件。'
+      ? '按列表顺序合并内容，可拖动或使用上下移动按钮。'
       : '合并模式要求所有文件使用同一种源格式。';
   } else {
     const commonTargets = currentFiles
@@ -175,31 +209,56 @@ function updateBatchMode() {
   }
 
   targetFormat.disabled = isConverting || targetFormat.options.length <= 1;
+  renderBatchFileList();
 }
 
 function renderBatchFileList() {
   batchFileList.replaceChildren();
+  const canReorder = currentFiles.length > 1 && batchMode.value === 'merge';
   currentFiles.forEach((file, index) => {
     const item = document.createElement('li');
     const name = document.createElement('span');
-    const removeButton = document.createElement('button');
+    const actions = document.createElement('div');
 
+    item.dataset.index = index;
+    item.draggable = canReorder && !isConverting;
     name.textContent = file.name + ' · ' + formatFileSize(file.size);
-    removeButton.type = 'button';
-    removeButton.textContent = '移除';
-    removeButton.dataset.index = index;
-    removeButton.setAttribute('aria-label', '移除 ' + file.name);
+    actions.className = 'batch-file-actions';
+    if (canReorder) {
+      actions.append(
+        batchFileButton('up', '上移', file.name, index === 0),
+        batchFileButton('down', '下移', file.name, index === currentFiles.length - 1)
+      );
+    }
+    actions.append(batchFileButton('remove', '移除', file.name));
 
-    item.append(name, removeButton);
+    item.append(name, actions);
     batchFileList.append(item);
   });
 }
 
-function updateTargetOptions(targets) {
+function batchFileButton(action, label, filename, atBoundary = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.dataset.action = action;
+  button.disabled = isConverting || atBoundary;
+  button.setAttribute('aria-label', label + ' ' + filename);
+  return button;
+}
+
+function moveBatchFile(from, to) {
+  if (!currentFiles[from] || !currentFiles[to] || from === to) return;
+  const [file] = currentFiles.splice(from, 1);
+  currentFiles.splice(to, 0, file);
+  renderBatchFileList();
+}
+
+function updateTargetOptions(targets, pdfLabel) {
   targetFormat.replaceChildren(new Option('-- 选择格式 --', ''));
 
   targets.forEach((format) => {
-    targetFormat.add(new Option(targetLabels[format], format));
+    targetFormat.add(new Option(format === 'pdf' ? pdfLabel : targetLabels[format], format));
   });
 }
 
@@ -208,6 +267,7 @@ function resetSelection() {
 
   currentFiles = [];
   fileInput.value = '';
+  pageRangeInput.value = '';
 
   uploadZone.hidden = false;
   fileInfo.hidden = true;
@@ -228,10 +288,21 @@ removeFileBtn.addEventListener('click', resetSelection);
 batchFileList.addEventListener('click', (event) => {
   if (isConverting) return;
 
-  const removeButton = event.target.closest('button[data-index]');
-  if (!removeButton) return;
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const index = Number(button.closest('li').dataset.index);
+  const action = button.dataset.action;
+  if (action === 'up' || action === 'down') {
+    const destination = index + (action === 'up' ? -1 : 1);
+    moveBatchFile(index, destination);
+    const item = batchFileList.children[destination];
+    const nextButton = item?.querySelector('button[data-action="' + action + '"]:enabled')
+      || item?.querySelector('button:enabled');
+    nextButton?.focus();
+    return;
+  }
 
-  currentFiles.splice(Number(removeButton.dataset.index), 1);
+  currentFiles.splice(index, 1);
   if (currentFiles.length === 0) {
     resetSelection();
   } else {
@@ -239,8 +310,31 @@ batchFileList.addEventListener('click', (event) => {
   }
 });
 
+batchFileList.addEventListener('dragstart', event => {
+  const item = event.target.closest('li[draggable="true"]');
+  if (isConverting || !item) return;
+  draggedFileIndex = Number(item.dataset.index);
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', '');
+});
+batchFileList.addEventListener('dragover', event => {
+  if (draggedFileIndex !== null && !isConverting && event.target.closest('li')) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }
+});
+batchFileList.addEventListener('drop', event => {
+  const item = event.target.closest('li');
+  if (draggedFileIndex === null || isConverting || !item) return;
+  event.preventDefault();
+  moveBatchFile(draggedFileIndex, Number(item.dataset.index));
+  draggedFileIndex = null;
+});
+batchFileList.addEventListener('dragend', () => { draggedFileIndex = null; });
+
 // 格式选择变化
 targetFormat.addEventListener('change', updateConvertButton);
+pageRangeInput.addEventListener('input', updateConvertButton);
 batchMode.addEventListener('change', () => {
   updateBatchMode();
   updateConvertButton();
@@ -248,7 +342,13 @@ batchMode.addEventListener('change', () => {
 
 // 更新转换按钮状态
 function updateConvertButton() {
-  convertButton.disabled = isConverting || !(currentFiles.length > 0 && targetFormat.value);
+  const pdfOutput = targetFormat.value === 'pdf';
+  const extracting = pdfOutput && currentFiles.length === 1;
+  pageRangeField.hidden = !extracting;
+  pageRangeInput.disabled = isConverting || !extracting;
+  convertButtonLabel.textContent = pdfOutput ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
+  convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
+    || (extracting && !pageRangeInput.value.trim());
 }
 
 function setConversionInProgress(inProgress) {
@@ -257,9 +357,8 @@ function setConversionInProgress(inProgress) {
   removeFileBtn.disabled = inProgress;
   batchMode.disabled = inProgress;
   targetFormat.disabled = inProgress || targetFormat.options.length <= 1;
-  batchFileList.querySelectorAll('button').forEach((button) => {
-    button.disabled = inProgress;
-  });
+  draggedFileIndex = null;
+  renderBatchFileList();
   updateConvertButton();
 }
 
@@ -271,21 +370,25 @@ convertButton.addEventListener('click', async () => {
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
   const isMerge = files.length > 1 && batchMode.value === 'merge';
-
-  // 检查是否是相同格式
-  if (sourceExt === targetExt) {
-    showStatus('源格式和目标格式相同，无需转换', 'error');
-    return;
-  }
+  const pageRange = pageRangeInput.value;
 
   // 显示进度
   setConversionInProgress(true);
   showProgress(isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...');
 
   try {
-    const result = isMerge
-      ? await mergeAndConvert(files, sourceExt, targetExt)
-      : await convertBatchIndividually(files, targetExt);
+    let result;
+    if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
+      result = {
+        success: true,
+        blob: await extractPdfPages(files[0], pageRange),
+        filename: files[0].name.replace(/\.pdf$/i, '-pages.pdf')
+      };
+    } else {
+      result = isMerge
+        ? await mergeAndConvert(files, sourceExt, targetExt)
+        : await convertBatchIndividually(files, targetExt);
+    }
 
     if (result.success) {
       downloadFile(result.blob, result.filename);
@@ -343,6 +446,13 @@ async function mergeAndConvert(files, sourceExt, targetExt) {
   }
 
   if (sourceExt === 'pdf') {
+    if (targetExt === 'pdf') {
+      return {
+        success: true,
+        blob: await mergePdfFiles(files),
+        filename: 'convertkit-merged.pdf'
+      };
+    }
     return {
       success: true,
       blob: await pdfFilesToDocx(files),

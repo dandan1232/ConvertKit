@@ -7,7 +7,7 @@
     "start": "npm run dev",
     "dev": "npx http-server -p 8080 -o",
     "serve": "npx http-server -p 8080",
-    "test": "node --test tests/convertkit.test.cjs"
+    "test": "node --test tests/convertkit.test.cjs tests/pdf-tools.test.cjs"
   },
   "repository": {
     "type": "git",
@@ -30,6 +30,7 @@
   "homepage": "https://github.com/dandan1232/ConvertKit#readme",
   "devDependencies": {
     "http-server": "^14.1.1",
+    "pdf-lib": "1.17.1",
     "playwright-core": "^1.55.0"
   },
   "dependencies": {
