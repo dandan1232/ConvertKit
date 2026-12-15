@@ -47,7 +47,7 @@ const libraryLoads = new Map();
 
 const formatOptions = {
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
-  glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'stl'] },
+  glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
     'music', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
@@ -73,6 +73,8 @@ const targetLabels = {
   csv: 'CSV 表格',
   json: 'JSON 数据',
   stl: '导出 STL 模型',
+  spinpage: '360° 商品展示 HTML',
+  glbcompress: '压缩 GLB 贴图',
   grid: '九宫格 JPG',
   frame: '截取一帧 PNG',
   gif: '短动图 GIF',
@@ -160,6 +162,14 @@ function openFilePicker() {
 quickTools.addEventListener('click', event => {
   const button = event.target.closest('button[data-target]');
   if (!button || isConverting || currentFiles.length) return;
+  if (button.dataset.target === 'text3d') {
+    appendFiles([new File(['ConvertKit'], '立体字.txt', { type: 'text/plain' })], 'text3d');
+    const text = document.getElementById('letter-text');
+    text.value = 'ConvertKit';
+    text.focus();
+    text.select();
+    return;
+  }
   quickInput.accept = button.dataset.accept;
   quickInput.multiple = button.hasAttribute('data-many');
   quickInput.dataset.target = button.dataset.target;
@@ -299,8 +309,8 @@ function updateBatchMode() {
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
     const creative = currentFiles.length === 1
-      ? ['cover', 'device', 'logo', 'stl', 'ocr', 'scan', 'cleanmeta']
-      : ['book', 'album'];
+      ? ['cover', 'device', 'logo', 'packaging', 'terrain', 'stl', 'ocr', 'scan', 'cleanmeta']
+      : ['book', 'album', 'gallery', 'spinpage'];
     updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
@@ -308,6 +318,7 @@ function updateBatchMode() {
     if (currentFiles.length === 1) {
       if (pdfOutput) targets.push('pages', 'pdflong', 'pdfcompress', 'ocr', 'cover', 'book', 'album');
       if (hasWordFiles) targets.push('wordimages');
+      if (extensions[0] === 'txt') targets.push('text3d');
     }
     if (pdfOutput && currentFiles.length === 2) targets.push('pdfdiff');
     const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
@@ -394,6 +405,7 @@ function resetSelection() {
   for (const input of imageOptions.querySelectorAll('input')) input.value = '';
   for (const input of document.querySelectorAll('.tool-options input[type="file"]')) input.value = '';
   document.getElementById('cert-column').value = '';
+  document.getElementById('letter-text').value = '';
 
   uploadZone.hidden = false;
   quickTools.hidden = false;
@@ -500,6 +512,7 @@ function updateToolFields(id, target) {
 function updateConvertButton() {
   const target = targetFormat.value;
   updateToolFields('office-options', target);
+  updateToolFields('exhibit-options', target);
   scanPanel.update(target === 'scan' ? currentFiles[0] : null);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
@@ -529,7 +542,8 @@ function updateConvertButton() {
   pageRangeInput.disabled = isConverting || pageRangeField.hidden;
   pageRangeInput.placeholder = target === 'cover' ? '留空使用第 1 页'
     : target === 'pages' ? '留空导出全部页面，多页打包为 ZIP' : pageImages ? '留空使用全部页面' : '';
-  convertButtonLabel.textContent = studioTargets[target] ? (studioTargets[target].movie ? '导出视频' : '导出 PNG')
+  convertButtonLabel.textContent = target === 'terrain' ? '导出 GLB'
+    : studioTargets[target] ? (studioTargets[target].movie ? '导出视频' : '导出 PNG')
     : imageOutput ? '生成 PDF'
     : pdfOutput && source !== 'video' ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
   convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
@@ -576,6 +590,20 @@ convertButton.addEventListener('click', async () => {
       downloadFile(output.blob, output.filename);
       showStatus(output.blob === files[0] ? '压缩后没有更小，已下载原件。'
         : '✅ 已下载 ' + output.filename + '（' + formatFileSize(output.blob.size) + '）', 'success');
+    }, true);
+    return;
+  }
+  if (targetExt === 'glbcompress' || targetExt === 'spinpage') {
+    const compress = targetExt === 'glbcompress';
+    await runConversion(compress ? '正在压缩贴图...' : '正在制作离线展示页...', async signal => {
+      const blob = compress
+        ? await compressGlb(files[0], { signal, maxSize: Number(document.getElementById('map-size').value) })
+        : await makeSpinPage(files, signal, showProgress);
+      signal.throwIfAborted();
+      const filename = compress ? files[0].name.replace(/\.glb$/i, '-small.glb') : 'convertkit-360.html';
+      downloadFile(blob, blob === files[0] ? files[0].name : filename);
+      showStatus(blob === files[0] ? '没有可进一步压缩的贴图，已下载原件。'
+        : '✅ 已下载 ' + filename + '（' + formatFileSize(blob.size) + '）', 'success');
     }, true);
     return;
   }

@@ -1,4 +1,9 @@
 const studioTargets = {
+  packaging: { label: '3D 包装样机 PNG', exhibit: true, hint: '将设计稿放在纸盒或易拉罐上。拖动调整展示角度，滚轮缩放。' },
+  text3d: { label: '3D 立体字 PNG', exhibit: true, hint: '可直接输入文字，也可使用 TXT 第一行的前 20 个字。拖动调整角度。' },
+  gallery: { label: '3D 画廊 / PNG', exhibit: true, hint: '选择 2 至 24 张图片。滑动、滚轮或方向键切换展品，导出当前画面。' },
+  explode: { label: '零件拆解视频', exhibit: true, movie: true, hint: '至少需要两个独立的静态零件。拖动调整视角，再观看零件分离和复原。' },
+  terrain: { label: '图片转地形 GLB', hint: '用明暗模拟高度，亮处高，暗处低。导出彩色地形模型，预览灯光和视角不会写入文件。' },
   device: { label: '3D 设备图 PNG', model: true, hint: '将截图等比放入设备屏幕。竖图适合手机，横图适合电脑。' },
   logo: { label: 'Logo 旋转视频', model: true, movie: true, hint: '将图片做成旋转的双面徽章。建议使用透明背景的 PNG。' },
   modelpng: { label: '模型预览 / PNG', model: true, hint: '拖动旋转，滚轮缩放，按 Home 复位。导出当前视角。' },
@@ -22,6 +27,10 @@ const studioPanel = (() => {
   const device = document.getElementById('device-type');
   const soundtrack = document.getElementById('movie-audio');
   const subtitle = document.getElementById('movie-srt');
+  document.getElementById('exhibit-options').addEventListener('input', () => {
+    clear();
+    hideStatus();
+  });
   let cues = [];
   subtitle.addEventListener('change', () => {
     clear();
@@ -104,7 +113,19 @@ const studioPanel = (() => {
         try {
           const tool = studioTargets[target];
           cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
-          if (tool.model) {
+          if (target === 'terrain') {
+            scene = await createTerrainScene(files[0]);
+          } else if (tool.exhibit) {
+            let text = document.getElementById('letter-text').value.trim();
+            if (target === 'text3d' && !text) {
+              const first = (await files[0].slice(0, 256).text()).split(/[\r\n]/)[0].trim();
+              text = Array.from(first).slice(0, 20).join('');
+            }
+            scene = await createCreativeScene(files, target, {
+              text, material: document.getElementById('letter-material').value,
+              packageType: document.getElementById('package-type').value
+            });
+          } else if (tool.model) {
             scene = await createModelScene(files[0], target, { device: device.value });
             scene.duration = tool.movie ? 6 : 0;
           } else {
@@ -128,7 +149,8 @@ const studioPanel = (() => {
       if (previewOnly) return;
       let blob;
       try {
-        if (!scene.duration) blob = await imageCanvasBlob(canvas, 'image/png');
+        if (scene.exportGlb) blob = await scene.exportGlb();
+        else if (!scene.duration) blob = await imageCanvasBlob(canvas, 'image/png');
         else if (soundtrack.files[0]) {
           blob = await recordSoundtrack(canvas, scene.duration, drawFrame, soundtrack.files[0], signal, showProgress);
         } else blob = await exportAnimation(canvas, scene.duration, drawFrame, signal, showProgress);
@@ -137,7 +159,7 @@ const studioPanel = (() => {
       }
       signal.throwIfAborted();
       const base = files.length > 1 ? 'convertkit' : files[0].name.replace(/\.[^.]+$/, '');
-      const filename = base + '-' + target + '.' + blob.type.split('/')[1];
+      const filename = base + '-' + target + '.' + (scene.exportGlb ? 'glb' : blob.type.split('/')[1]);
       downloadFile(blob, filename);
       showStatus('✅ 已下载 ' + filename + '（' + formatFileSize(blob.size) + '）', 'success');
     }, true);

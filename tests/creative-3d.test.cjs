@@ -12,9 +12,6 @@ async function openCreative(t) {
       headers: { 'Access-Control-Allow-Origin': '*' }
     }))
   });
-  if (await page.evaluate(() => typeof createPromoScene !== 'function')) {
-    await page.addScriptTag({ path: path.join(__dirname, '..', 'creative-3d.js') });
-  }
   return page;
 }
 

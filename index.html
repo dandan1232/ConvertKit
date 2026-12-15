@@ -40,6 +40,7 @@
               <button type="button" class="format-chip chip-yellow" data-target="pages" data-accept=".pdf">PDF 转 PNG</button>
               <button type="button" class="format-chip chip-pink" data-target="ocr" data-accept=".pdf,.jpg,.jpeg,.png,.webp">图片识字 OCR</button>
               <button type="button" class="format-chip chip-mint" data-target="spin" data-accept=".glb">GLB 旋转视频</button>
+              <button type="button" class="format-chip chip-yellow" data-target="text3d">制作 3D 立体字</button>
             </div>
             <input type="file" id="quick-input" hidden>
           </div>
@@ -199,6 +200,22 @@
             <p class="batch-hint" data-tools="join">按列表顺序拼接完整片段，视频和声音在片段之间淡出、淡入。输出比例跟随第一段。</p>
           </fieldset>
 
+          <fieldset class="tool-options" id="exhibit-options" hidden>
+            <legend>展示设置</legend>
+            <label data-tools="packaging">包装类型
+              <select id="package-type"><option value="box">纸盒</option><option value="can">易拉罐</option></select>
+            </label>
+            <label data-tools="text3d">文字（最多 20 个字）<input type="text" id="letter-text" maxlength="20" placeholder="留空读取 TXT 第一行"></label>
+            <label data-tools="text3d">表面材质
+              <select id="letter-material"><option value="gold">金色金属</option><option value="glass">蓝色玻璃</option><option value="neon">青色霓虹</option></select>
+            </label>
+            <label data-tools="glbcompress">贴图长边上限
+              <select id="map-size"><option value="2048">2048 像素</option><option value="1024">1024 像素</option><option value="512">512 像素</option></select>
+            </label>
+            <p data-tools="glbcompress" class="batch-hint">只压缩模型内嵌的颜色或发光贴图，可能损失细节。保留网格和动画。未变小时下载原件。</p>
+            <p data-tools="spinpage" class="batch-hint">按环绕拍摄顺序放入 2 至 72 张照片。下载后用浏览器打开，拖动切换角度或自动播放。不会补拍缺失的角度。</p>
+          </fieldset>
+
           <fieldset class="tool-options" id="studio" hidden>
             <legend>效果预览</legend>
             <label id="device-field" hidden>设备外观
@@ -269,6 +286,9 @@
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
   <script src="model-tools.js"></script>
   <script src="creative-3d.js"></script>
+  <script src="exhibitions.js"></script>
+  <script src="product-views.js"></script>
+  <script src="glb-optimize.js"></script>
   <script src="video-edit.js"></script>
   <script src="editor-panel.js"></script>
   <script src="studio.js"></script>
