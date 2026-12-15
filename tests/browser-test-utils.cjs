@@ -4,7 +4,7 @@ const path = require('node:path');
 const { before, after } = require('node:test');
 const { chromium } = require('playwright-core');
 
-const homeUrl = 'http://convertkit.test/';
+const homeUrl = 'https://convertkit.test/';
 const projectRoot = path.resolve(__dirname, '..');
 const projectFiles = new Map([
   ['/', 'index.html'],
@@ -12,6 +12,9 @@ const projectFiles = new Map([
   ['/pdf-tools.js', 'pdf-tools.js'],
   ['/image-tools.js', 'image-tools.js'],
   ['/video-tools.js', 'video-tools.js'],
+  ['/book-tools.js', 'book-tools.js'],
+  ['/animation.js', 'animation.js'],
+  ['/studio.js', 'studio.js'],
   ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);

@@ -130,6 +130,18 @@
             <p id="video-hint" class="batch-hint"></p>
           </fieldset>
 
+          <fieldset class="tool-options" id="studio" hidden>
+            <legend>效果预览</legend>
+            <p class="batch-hint" id="studio-hint"></p>
+            <button type="button" id="studio-preview">生成预览</button>
+            <canvas id="studio-canvas" width="1280" height="720" aria-label="转换效果预览" hidden></canvas>
+            <div id="studio-player" class="tool-actions" hidden>
+              <button id="studio-play" type="button">播放</button>
+              <input id="studio-seek" type="range" min="0" value="0" step="0.01" aria-label="预览时间（秒）">
+              <span id="studio-time"></span>
+            </div>
+          </fieldset>
+
           <button class="convert-button" id="convert-button" type="button" disabled>
             <span id="convert-button-label">开始转换</span>
             <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path><path d="m14 7 5 5-5 5"></path></svg>
@@ -167,6 +179,9 @@
   <script src="pdf-tools.js"></script>
   <script src="image-tools.js"></script>
   <script src="video-tools.js"></script>
+  <script src="book-tools.js"></script>
+  <script src="animation.js"></script>
+  <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>
 </body>

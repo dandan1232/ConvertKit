@@ -281,11 +281,19 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .tool-options input:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 #video-preview { display: block; width: 100%; max-height: 280px; background: var(--ink); border-radius: 8px; }
 .tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tool-actions button, #cancel-conversion {
+.tool-actions button, #cancel-conversion, #studio-preview {
   min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 750;
   color: var(--blue-dark); border: 1.5px solid currentColor; background: var(--surface); cursor: pointer;
 }
-.tool-actions button:hover { background: var(--blue-soft); }
+.tool-actions button:hover, #studio-preview:hover { background: var(--blue-soft); }
+#studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }
+#studio-canvas[data-target="cover"] {
+  max-width: 285px; justify-self: center;
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--page) 0 50%) 0 0 / 20px 20px;
+}
+#studio-seek { flex: 1; min-width: 65px; height: 38px; accent-color: var(--blue); }
+#studio-time { font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+#studio:disabled canvas { pointer-events: none; }
 #cancel-conversion { display: block; margin: 10px auto 0; color: var(--error); }
 #target-format { min-width: 0; font-size: 0.94rem; }
 #page-range:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }

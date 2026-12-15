@@ -189,6 +189,7 @@ function appendFiles(fileList) {
 }
 
 function renderFileSelection(previousTarget) {
+  studioPanel.clear();
   clearBatchResults();
   const file = currentFiles[0];
 
@@ -250,11 +251,12 @@ function updateBatchMode() {
     batchHint.textContent = '视频请一次处理一个，请移除多余的文件。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
-    updateTargetOptions([...combined, ...imageTargets], '合成 PDF');
-    batchHint.textContent = '可调整顺序。合成与拼图生成一个文件，其余逐张转换后打包为 ZIP。';
+    const creative = currentFiles.length === 1 ? ['cover'] : ['book', 'album'];
+    updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
+    batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
     const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
-    if (pdfOutput && currentFiles.length === 1) targets.push('pages');
+    if (pdfOutput && currentFiles.length === 1) targets.push('pages', 'cover', 'book', 'album');
     const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
     updateTargetOptions(sameExtension ? targets : [], pdfLabel);
     batchHint.textContent = sameExtension
@@ -311,6 +313,7 @@ function batchFileButton(action, label, filename, atBoundary = false) {
 
 function moveBatchFile(from, to) {
   if (!currentFiles[from] || !currentFiles[to] || from === to) return;
+  studioPanel.clear();
   clearBatchResults();
   const [file] = currentFiles.splice(from, 1);
   currentFiles.splice(to, 0, file);
@@ -321,13 +324,14 @@ function updateTargetOptions(targets, pdfLabel) {
   targetFormat.replaceChildren(new Option('-- 选择格式 --', ''));
 
   targets.forEach((format) => {
-    targetFormat.add(new Option(format === 'pdf' ? pdfLabel : targetLabels[format], format));
+    targetFormat.add(new Option(format === 'pdf' ? pdfLabel : targetLabels[format] || studioTargets[format].label, format));
   });
 }
 
 function resetSelection() {
   if (isConverting) return;
 
+  studioPanel.clear();
   clearBatchResults();
   currentFiles = [];
   fileInput.value = '';
@@ -400,6 +404,7 @@ batchFileList.addEventListener('dragend', () => { draggedFileIndex = null; });
 // 格式选择变化
 targetFormat.addEventListener('change', () => {
   if (isConverting) return;
+  studioPanel.clear();
   clearBatchResults();
   hideStatus();
   updateConvertButton();
@@ -408,7 +413,11 @@ imageOptions.addEventListener('input', () => {
   clearBatchResults();
   hideStatus();
 });
-pageRangeInput.addEventListener('input', updateConvertButton);
+pageRangeInput.addEventListener('input', () => {
+  studioPanel.clear();
+  hideStatus();
+  updateConvertButton();
+});
 batchMode.addEventListener('change', () => {
   if (isConverting) return;
   clearBatchResults();
@@ -421,6 +430,7 @@ function updateConvertButton() {
   const target = targetFormat.value;
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
+  studioPanel.update(target, isConverting);
   const sized = ['jpg', 'webp'].includes(target);
   imageOptions.hidden = !isImageSelection() || !['jpg', 'png', 'webp', 'stack', 'collage', 'splitpdf'].includes(target);
   imageOptions.disabled = isConverting;
@@ -434,11 +444,13 @@ function updateConvertButton() {
   const pdfOutput = targetFormat.value === 'pdf';
   const imageOutput = pdfOutput && isImageSelection();
   const extracting = pdfOutput && source === 'pdf';
-  const pageImages = targetFormat.value === 'pages';
+  const pageImages = target === 'pages' || (source === 'pdf' && studioTargets[target]);
   pageRangeField.hidden = !extracting && !pageImages;
   pageRangeInput.disabled = isConverting || pageRangeField.hidden;
-  pageRangeInput.placeholder = pageImages ? '留空导出全部页面，多页打包为 ZIP' : '';
-  convertButtonLabel.textContent = imageOutput ? '生成 PDF'
+  pageRangeInput.placeholder = target === 'cover' ? '留空使用第 1 页'
+    : target === 'pages' ? '留空导出全部页面，多页打包为 ZIP' : pageImages ? '留空使用全部页面' : '';
+  convertButtonLabel.textContent = studioTargets[target] ? (studioTargets[target].movie ? '导出视频' : '导出 PNG')
+    : imageOutput ? '生成 PDF'
     : pdfOutput && source !== 'video' ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
   convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
     || (extracting && !pageRangeInput.value.trim());
@@ -465,6 +477,10 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
+  if (studioTargets[targetExt]) {
+    await studioPanel.run(false);
+    return;
+  }
   if (sourceExt === 'video') {
     if (!videoPanel.validate()) return;
     await runConversion('正在读取视频...', async signal => {
