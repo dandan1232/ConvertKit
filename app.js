@@ -46,6 +46,7 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
+  xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'stl'] },
   video: { label: '视频', targets: ['grid', 'frame', 'gif', 'pdf', 'clip', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
@@ -59,6 +60,13 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  ocr: '识别文字 TXT',
+  pdflong: '拼成长图 PNG',
+  pdfcompress: '压缩 PDF',
+  pdfdiff: '对比两份 PDF',
+  wordimages: '提取图片 ZIP',
+  csv: 'CSV 表格',
+  json: 'JSON 数据',
   stl: '导出 STL 模型',
   grid: '九宫格 JPG',
   frame: '截取一帧 PNG',
@@ -269,7 +277,7 @@ function updateBatchMode() {
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
   const imagesOnly = sameExtension && extensions[0] === 'jpg';
   const hasWordFiles = extensions.includes('docx');
-  const singleOnly = extensions.includes('video') || extensions.includes('glb');
+  const singleOnly = extensions.some(ext => ['video', 'glb', 'xlsx'].includes(ext));
   batchModeField.hidden = imagesOnly || singleOnly;
   mergeModeOption.disabled = hasWordFiles;
   if (currentFiles.length > 1 && hasWordFiles && batchMode.value === 'merge') {
@@ -278,15 +286,19 @@ function updateBatchMode() {
 
   if (singleOnly) {
     updateTargetOptions(currentFiles.length === 1 ? firstTargets : [], '截图讲义 PDF');
-    batchHint.textContent = '视频或 GLB 模型请一次处理一个，请移除多余的文件。';
+    batchHint.textContent = '视频、表格或 GLB 模型请一次处理一个，请移除多余的文件。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
-    const creative = currentFiles.length === 1 ? ['cover', 'device', 'logo', 'stl'] : ['book', 'album'];
+    const creative = currentFiles.length === 1 ? ['cover', 'device', 'logo', 'stl', 'ocr'] : ['book', 'album'];
     updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
-    const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
-    if (pdfOutput && currentFiles.length === 1) targets.push('pages', 'cover', 'book', 'album');
+    const targets = pdfOutput ? [...firstTargets, 'pdf'] : [...firstTargets];
+    if (currentFiles.length === 1) {
+      if (pdfOutput) targets.push('pages', 'pdflong', 'pdfcompress', 'ocr', 'cover', 'book', 'album');
+      if (hasWordFiles) targets.push('wordimages');
+    }
+    if (pdfOutput && currentFiles.length === 2) targets.push('pdfdiff');
     const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
     updateTargetOptions(sameExtension ? targets : [], pdfLabel);
     batchHint.textContent = sameExtension
@@ -296,6 +308,7 @@ function updateBatchMode() {
     const commonTargets = currentFiles
       .map((file) => formatOptions[normalizeSourceExtension(getFileExtension(file.name))]?.targets || [])
       .reduce((common, targets) => common.filter((target) => targets.includes(target)));
+    if (pdfOutput && currentFiles.length === 2) commonTargets.push('pdfdiff');
     updateTargetOptions(commonTargets);
     batchHint.textContent = commonTargets.length
       ? '逐个转换，成功的文件可以一起打包下载。'
@@ -458,9 +471,22 @@ batchMode.addEventListener('change', () => {
   updateConvertButton();
 });
 
+// 仅启用当前工具对应的选项，隐藏的输入不参与校验。
+function updateToolFields(id, target) {
+  const panel = document.getElementById(id);
+  let visible = false;
+  for (const field of panel.querySelectorAll('[data-tools]')) {
+    field.hidden = !field.dataset.tools.split(' ').includes(target);
+    if (!field.hidden) visible = true;
+  }
+  panel.hidden = !visible;
+  panel.disabled = isConverting;
+}
+
 // 更新转换按钮状态
 function updateConvertButton() {
   const target = targetFormat.value;
+  updateToolFields('office-options', target);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   studioPanel.update(target, isConverting);
@@ -482,7 +508,8 @@ function updateConvertButton() {
   const pdfOutput = targetFormat.value === 'pdf';
   const imageOutput = pdfOutput && isImageSelection();
   const extracting = pdfOutput && source === 'pdf';
-  const pageImages = target === 'pages' || (source === 'pdf' && studioTargets[target]);
+  const pageImages = target === 'pdfdiff' || (source === 'pdf' &&
+    (['pages', 'pdflong', 'ocr'].includes(target) || studioTargets[target]));
   pageRangeField.hidden = !extracting && !pageImages;
   pageRangeInput.disabled = isConverting || pageRangeField.hidden;
   pageRangeInput.placeholder = target === 'cover' ? '留空使用第 1 页'
@@ -515,6 +542,20 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
+  if (['wordimages', 'pdflong', 'pdfcompress', 'pdfdiff', 'ocr', 'csv', 'json'].includes(targetExt)) {
+    await runConversion('正在处理文档...', async signal => {
+      const output = await convertOffice(files, targetExt, {
+        range: pageRangeInput.value,
+        quality: Number(document.getElementById('pdf-quality').value),
+        lang: document.getElementById('ocr-lang').value, signal
+      }, showProgress);
+      signal.throwIfAborted();
+      downloadFile(output.blob, output.filename);
+      showStatus(output.blob === files[0] ? '压缩后没有更小，已下载原件。'
+        : '✅ 已下载 ' + output.filename + '（' + formatFileSize(output.blob.size) + '）', 'success');
+    }, true);
+    return;
+  }
   if (targetExt === 'stl') {
     await runConversion('正在生成 STL 模型...', async () => {
       const output = await exportStl(files[0]);

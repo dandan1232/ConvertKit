@@ -10,6 +10,7 @@ const projectFiles = new Map([
   ['/', 'index.html'],
   ['/app.js', 'app.js'],
   ['/workflow.js', 'workflow.js'],
+  ['/office-tools.js', 'office-tools.js'],
   ['/pdf-tools.js', 'pdf-tools.js'],
   ['/image-tools.js', 'image-tools.js'],
   ['/video-tools.js', 'video-tools.js'],

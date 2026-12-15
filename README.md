@@ -18,7 +18,8 @@
 | 源格式 | 目标格式 |
 |--------|----------|
 | PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字)，逐页转 PNG，3D 书封、翻书视频和电子相册 |
-| Word (.docx) | Markdown, TXT |
+| Word (.docx) | Markdown, TXT，提取图片 ZIP |
+| Excel (.xlsx) | CSV、JSON（第一张工作表） |
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB |
@@ -26,7 +27,11 @@
 | 3D 模型 (.glb) | 交互预览、截图 PNG、360° 旋转视频、STL |
 | 视频 (.mp4/.webm/.mov/.m4v) | 九宫格 JPG、截图 PNG、讲义 PDF、GIF、WAV、裁剪、静音和压缩 |
 
-PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识别，扫描件的 PDF 合并和提取页面可直接使用。
+PDF 转 Word 会提取文字。图片和扫描 PDF 可选「识别文字 TXT」，首次下载 Tesseract.js 和中英文语言包，本地识别结果请校对。PDF 可指定页码。
+
+PDF 还能转长图、压缩和对比。压缩将页面转成 JPEG 重建，适合扫描件，链接、表单与可选文字会丢失。如果没有变小，会提供原件。选择两份 PDF 可按相同页码标红画面差异，排版移动也会被标出。长图过大时请分段处理。
+
+单个 DOCX 可将内嵌图片原样打包。XLSX 导出首张工作表，JSON 采用首行列名，不重新计算公式，日期可能保留原始数字。
 
 选择单份 PDF 和「逐页转 PNG」，可保留原页面排版，包括扫描件。页码留空时导出全部页面，也可填入 3, 1-2。单页直接下载 PNG，多页按填写顺序打包为 ZIP。图片长边最多 3200 像素，图片总量超过 192 MB 时请分段导出。
 
