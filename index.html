@@ -113,12 +113,20 @@
 
           <fieldset class="tool-options" id="image-options" hidden>
             <legend>图片设置</legend>
+            <label id="saved-images" hidden>使用本机模板<select id="image-preset"></select></label>
             <div class="option-row">
               <label>最大宽度（像素）<input id="image-width" type="number" min="1" max="32767" placeholder="自动"></label>
               <label id="size-field">目标大小（KB）<input id="image-kb" type="number" min="1" placeholder="不限"></label>
             </div>
             <label>右下角水印<input type="text" id="watermark" maxlength="80" placeholder="留空不添加"></label>
             <p class="batch-hint" id="image-hint"></p>
+            <details>
+              <summary>保存图片处理模板</summary>
+              <label>模板名称<input type="text" id="preset-name" maxlength="36" placeholder="如 商品图 1200px"></label>
+              <p class="batch-hint">仅在本机保存输出格式、尺寸、目标大小和水印文字，同名模板会更新。</p>
+              <button class="small-action" type="button" id="save-preset">保存模板</button>
+              <span id="preset-message" role="status"></span>
+            </details>
           </fieldset>
 
           <fieldset class="tool-options" id="video-options" hidden>
@@ -167,6 +175,7 @@
             <button type="button" id="cancel-conversion" hidden>取消转换</button>
           </div>
           <div class="status-message" id="status-message" role="status" aria-live="polite" hidden></div>
+          <button class="small-action" type="button" id="continue-result" hidden>用结果继续转换</button>
           <section class="batch-results" id="batch-results" aria-labelledby="batch-results-heading" hidden>
             <h3 id="batch-results-heading" tabindex="-1">批量转换结果</h3>
             <p class="batch-results-summary" id="batch-results-summary" role="status"></p>
@@ -200,5 +209,6 @@
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>
+  <script src="workflow.js"></script>
 </body>
 </html>

@@ -294,11 +294,16 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .tool-options input:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 #video-preview { display: block; width: 100%; max-height: 280px; background: var(--ink); border-radius: 8px; }
 .tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tool-actions button, #cancel-conversion, #studio-preview {
+.tool-actions button, #cancel-conversion, #studio-preview, .small-action {
   min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 750;
   color: var(--blue-dark); border: 1.5px solid currentColor; background: var(--surface); cursor: pointer;
 }
-.tool-actions button:hover, #studio-preview:hover { background: var(--blue-soft); }
+.tool-actions button:hover, #studio-preview:hover, .small-action:hover { background: var(--blue-soft); }
+.tool-options details { font-size: 0.82rem; }
+.tool-options summary { color: var(--blue-dark); cursor: pointer; font-weight: 750; }
+.tool-options details > :not(summary) { margin-top: 10px; }
+.tool-options input[type="file"] { padding: 8px; }
+#continue-result { width: 100%; margin-top: 12px; }
 #studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }
 #studio-canvas[data-target="cover"] {
   max-width: 285px; justify-self: center;

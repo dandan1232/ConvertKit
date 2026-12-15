@@ -343,6 +343,7 @@ function batchFileButton(action, label, filename, atBoundary = false) {
 
 function moveBatchFile(from, to) {
   if (!currentFiles[from] || !currentFiles[to] || from === to) return;
+  hideStatus();
   studioPanel.clear();
   clearBatchResults();
   const [file] = currentFiles.splice(from, 1);
@@ -451,6 +452,7 @@ pageRangeInput.addEventListener('input', () => {
 });
 batchMode.addEventListener('change', () => {
   if (isConverting) return;
+  hideStatus();
   clearBatchResults();
   updateBatchMode();
   updateConvertButton();
@@ -1381,6 +1383,7 @@ function escapeXml(text) {
 
 // 下载文件
 function downloadFile(blob, filename) {
+  resultQueue.offer(blob, filename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1413,5 +1416,6 @@ function showStatus(message, type) {
 
 // 隐藏状态消息
 function hideStatus() {
+  resultQueue.clear();
   statusMessage.hidden = true;
 }
