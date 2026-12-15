@@ -304,6 +304,14 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .tool-options details > :not(summary) { margin-top: 10px; }
 .tool-options input[type="file"]:not([type="range"]) { padding: 7px; font-size: 0.84rem; }
 .tool-options select { min-width: 0; }
+#scan-surface { position: relative; margin: 20px auto 12px; width: calc(100% - 28px); }
+#scan-canvas { display: block; width: 100%; }
+#scan-surface button {
+  position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px;
+  padding: 0; border: 3px solid white; border-radius: 50%; background: var(--blue-dark);
+  color: white; box-shadow: 0 1px 5px #15253c88; touch-action: none; cursor: grab;
+}
+#scan-surface button:focus-visible { outline: 3px solid var(--orange); }
 #edit-canvas { width: 100%; display: block; max-height: 420px; object-fit: contain; border-radius: 8px; }
 #continue-result { width: 100%; margin-top: 12px; }
 #studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }

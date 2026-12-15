@@ -115,6 +115,19 @@
 
           <fieldset class="tool-options" id="office-options" hidden>
             <legend>文档设置</legend>
+            <p class="batch-hint" data-tools="cleanmeta">重新编码同格式图片，移除原文件中的定位、拍摄设备等信息。画面内容仍会保留，动图只保留首帧。</p>
+            <div id="scan-editor" data-tools="scan">
+              <p id="scan-hint" class="batch-hint" role="status"></p>
+              <div id="scan-surface" hidden><canvas id="scan-canvas" aria-label="纸张范围"></canvas></div>
+            </div>
+            <label data-tools="certificates">证书底图<input type="file" id="cert-template" accept=".jpg,.jpeg,.png,.webp"></label>
+            <label data-tools="certificates">姓名列标题<input id="cert-column" type="text" placeholder="留空使用第一列"></label>
+            <div data-tools="certificates" class="option-row">
+              <label>中心距左 (%)<input id="cert-x" type="number" min="1" max="99" value="50"></label>
+              <label>中心距顶 (%)<input id="cert-y" type="number" min="1" max="99" value="50"></label>
+              <label>字高占比 (%)<input id="cert-size" type="number" min="1" max="100" value="6"></label>
+            </div>
+            <p class="batch-hint" data-tools="certificates">读取第一张表，首行为标题。每个非空姓名生成一页，合并为一份 PDF。</p>
             <label data-tools="ocr">识别语言
               <select id="ocr-lang"><option value="chi_sim+eng">简体中文和英文</option><option value="eng">仅英文</option></select>
             </label>
@@ -249,6 +262,7 @@
   <script src="pdf-tools.js"></script>
   <script src="image-tools.js"></script>
   <script src="office-tools.js"></script>
+  <script src="extra-office.js"></script>
   <script src="video-tools.js"></script>
   <script src="book-tools.js"></script>
   <script src="animation.js"></script>

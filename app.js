@@ -46,7 +46,7 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
-  xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json'] },
+  xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
     'music', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
@@ -62,6 +62,9 @@ const formatOptions = {
 
 const targetLabels = {
   ...editLabels,
+  certificates: '批量生成证书 PDF',
+  scan: '纸张纠偏扫描 PNG',
+  cleanmeta: '清除图片拍摄信息',
   ocr: '识别文字 TXT',
   pdflong: '拼成长图 PNG',
   pdfcompress: '压缩 PDF',
@@ -295,7 +298,9 @@ function updateBatchMode() {
     batchHint.textContent = '视频请单独选择或仅与视频拼接。表格、GLB 模型请一次处理一个。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
-    const creative = currentFiles.length === 1 ? ['cover', 'device', 'logo', 'stl', 'ocr'] : ['book', 'album'];
+    const creative = currentFiles.length === 1
+      ? ['cover', 'device', 'logo', 'stl', 'ocr', 'scan', 'cleanmeta']
+      : ['book', 'album'];
     updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
@@ -387,6 +392,8 @@ function resetSelection() {
   fileInput.value = '';
   pageRangeInput.value = '';
   for (const input of imageOptions.querySelectorAll('input')) input.value = '';
+  for (const input of document.querySelectorAll('.tool-options input[type="file"]')) input.value = '';
+  document.getElementById('cert-column').value = '';
 
   uploadZone.hidden = false;
   quickTools.hidden = false;
@@ -493,6 +500,7 @@ function updateToolFields(id, target) {
 function updateConvertButton() {
   const target = targetFormat.value;
   updateToolFields('office-options', target);
+  scanPanel.update(target === 'scan' ? currentFiles[0] : null);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   editorPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
@@ -549,9 +557,17 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
-  if (['wordimages', 'pdflong', 'pdfcompress', 'pdfdiff', 'ocr', 'csv', 'json'].includes(targetExt)) {
+  const extraOffice = ['certificates', 'scan', 'cleanmeta'].includes(targetExt);
+  if (extraOffice || ['wordimages', 'pdflong', 'pdfcompress', 'pdfdiff', 'ocr', 'csv', 'json'].includes(targetExt)) {
     await runConversion('正在处理文档...', async signal => {
-      const output = await convertOffice(files, targetExt, {
+      const output = extraOffice ? await convertExtraOffice(files, targetExt, {
+        corners: scanPanel.corners(),
+        template: document.getElementById('cert-template').files[0],
+        column: document.getElementById('cert-column').value,
+        x: document.getElementById('cert-x').valueAsNumber,
+        y: document.getElementById('cert-y').valueAsNumber,
+        size: document.getElementById('cert-size').valueAsNumber, signal
+      }, showProgress) : await convertOffice(files, targetExt, {
         range: pageRangeInput.value,
         quality: Number(document.getElementById('pdf-quality').value),
         lang: document.getElementById('ocr-lang').value, signal
