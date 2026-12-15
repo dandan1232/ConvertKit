@@ -48,6 +48,8 @@ const editorPanel = (() => {
     if (!video.paused) frame = requestAnimationFrame(draw);
   }
   for (const event of ['play', 'seeked', 'pause', 'loadeddata']) video.addEventListener(event, draw);
+  document.getElementById('video-options').addEventListener('input', draw);
+  for (const id of ['mark-start', 'mark-end']) document.getElementById(id).addEventListener('click', draw);
   panel.addEventListener('input', event => {
     if (event.target === device || event.target === title) clear();
     else draw();
@@ -57,8 +59,11 @@ const editorPanel = (() => {
       showStatus('请先播放原视频，待画面出现后再预览。', 'error');
       return;
     }
-    await runConversion('正在准备预览...', async () => {
-      if (currentTool === 'promo') scene = await createPromoScene(video, options());
+    await runConversion('正在准备预览...', async signal => {
+      if (currentTool === 'promo') {
+        await resolveMediaDuration(video, signal);
+        scene = await createPromoScene(video, options());
+      }
       canvas.height = scene ? 720 : Math.max(1, Math.round(1280 * video.videoHeight / video.videoWidth));
       canvas.hidden = false;
       preview.hidden = true;

@@ -23,7 +23,6 @@ const studioPanel = (() => {
   const soundtrack = document.getElementById('movie-audio');
   const subtitle = document.getElementById('movie-srt');
   let cues = [];
-  let selection;
   subtitle.addEventListener('change', () => {
     clear();
     hideStatus();
@@ -149,10 +148,7 @@ const studioPanel = (() => {
     run, clear,
     update(target, busy) {
       const tool = studioTargets[target];
-      if (selection !== currentFiles[0]) {
-        selection = currentFiles[0];
-        soundtrack.value = subtitle.value = '';
-      }
+      if (!currentFiles.length) soundtrack.value = subtitle.value = '';
       document.getElementById('movie-extras').hidden = !tool?.movie;
       panel.hidden = !tool;
       panel.disabled = busy;

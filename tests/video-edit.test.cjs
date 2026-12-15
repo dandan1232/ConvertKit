@@ -117,6 +117,7 @@ test('本地录制并重读视频剪辑、拼接和带配乐的 3D 宣传片', {
   await page.fill('#promo-title', '有声宣传片');
   await page.click('#edit-preview');
   await page.waitForSelector('#edit-canvas');
+  assert.ok(await page.locator('#video-preview').evaluate(v => Number.isFinite(v.duration) && v.currentTime < 0.1));
   await page.selectOption('#promo-device', 'phone');
   assert.ok(await page.isHidden('#edit-canvas'));
   await page.evaluate(() => appendFiles([testClip]));

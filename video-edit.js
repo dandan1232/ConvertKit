@@ -32,6 +32,14 @@
     }
   }
 
+  // 部分 WebM 录屏没有写入时长。定位到末尾后返回原位置，避免预览跳到片尾。
+  async function resolveMediaDuration(media, signal) {
+    if (media.duration !== Infinity) return;
+    const previous = media.currentTime;
+    await seek(media, 1e10, signal);
+    await seek(media, previous, signal);
+  }
+
   // 每个任务共用一个混音器，结束或取消时统一释放媒体地址、解码器和音轨。
   function mediaSession(signal) {
     const items = [];
@@ -44,10 +52,7 @@
       const url = URL.createObjectURL(file);
       items.push({ media, url });
       await mediaReady(media, 'loadeddata', () => { media.src = url; }, signal);
-      if (media.duration === Infinity) {
-        await seek(media, 1e10, signal);
-        await seek(media, 0, signal);
-      }
+      await resolveMediaDuration(media, signal);
       if (!Number.isFinite(media.duration) || !media.duration || (kind === 'video' && !media.videoWidth)) {
         throw new Error('无法读取“' + file.name + '”的时长或画面');
       }
@@ -478,5 +483,5 @@
     }
   }
 
-  Object.assign(globalThis, { editVideo, recordSoundtrack });
+  Object.assign(globalThis, { editVideo, recordSoundtrack, resolveMediaDuration });
 })();

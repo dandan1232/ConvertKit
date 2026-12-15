@@ -35,7 +35,7 @@ const videoPanel = (() => {
       markEnd.hidden = document.getElementById('end-field').hidden = target === 'frame';
       addPage.hidden = document.getElementById('times-field').hidden = target !== 'pdf';
       document.getElementById('video-hint').textContent = ({
-        promo: '录屏将放进 3D 设备，自动推近和拉远。保留原声，添加的背景音乐循环播放。请保持前台。',
+        promo: '录屏将放进 3D 设备，自动推近和拉远。预览播放原声，导出时会混入循环配乐。请保持前台。',
         reverse: '倒放最多 8 秒，不含声音，长边最多 640 像素。',
         music: '保留原声并混入循环配乐。请保持页面在前台。',
         trimquiet: '按音量剪去约半秒以上的静音停顿。源文件限 10 分钟、128 MB。请检查成片。',

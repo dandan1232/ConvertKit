@@ -88,10 +88,14 @@ test('调整图片顺序重建翻书预览，五张图导出的 8 秒视频能�
   const page = await openStudio(t);
   await selectPhotos(page, ['red', 'blue', 'lime', 'orange', 'purple']);
   await page.selectOption('#target-format', 'book');
+  await page.setInputFiles('#movie-srt', {
+    name: '片尾.srt', mimeType: 'text/plain', buffer: Buffer.from('1\n00:00:07,000 --> 00:00:08,000\n结束')
+  });
   assert.ok((await preview(page)).red > 100);
   await page.locator('#batch-file-list [data-action="down"]').first().click();
   await page.locator('#studio-canvas').waitFor({ state: 'hidden' });
   assert.ok((await preview(page)).blue > 100);
+  assert.equal(await page.locator('#movie-srt').evaluate(input => input.files[0]?.name), '片尾.srt');
   assert.ok((await seek(page, 3)).red > 100);
   const { name, bytes } = await exportStudio(page);
   assert.match(name, /-book\.(mp4|webm)$/);
