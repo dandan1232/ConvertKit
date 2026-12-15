@@ -1,4 +1,5 @@
 const studioTargets = {
+  spectrum: { label: '音乐频谱视频', movie: true, hint: '按实际声音绘制动画，保留原曲。音频限 128 MB、10 分钟，可选 SRT 歌词。' },
   packaging: { label: '3D 包装样机 PNG', exhibit: true, hint: '将设计稿放在纸盒或易拉罐上。拖动调整展示角度，滚轮缩放。' },
   text3d: { label: '3D 立体字 PNG', exhibit: true, hint: '可直接输入文字，也可使用 TXT 第一行的前 20 个字。拖动调整角度。' },
   gallery: { label: '3D 画廊 / PNG', exhibit: true, hint: '选择 2 至 24 张图片。滑动、滚轮或方向键切换展品，导出当前画面。' },
@@ -42,9 +43,19 @@ const studioPanel = (() => {
   });
   let scene;
   let request;
+  let audio;
+  function track() {
+    return targetFormat.value === 'spectrum' ? currentFiles[0] : soundtrack.files[0];
+  }
+  soundtrack.addEventListener('change', pause);
 
   function pause() {
     cancelAnimationFrame(request);
+    if (audio) {
+      audio.pause();
+      URL.revokeObjectURL(audio.src);
+      audio = null;
+    }
     request = 0;
     play.textContent = '播放';
   }
@@ -61,7 +72,7 @@ const studioPanel = (() => {
     if (!scene) return;
     const t = seek.valueAsNumber;
     drawFrame(scene.duration ? t / scene.duration : 0);
-    time.textContent = t.toFixed(1) + ' / ' + (scene.duration || 0) + ' 秒';
+    time.textContent = t.toFixed(1) + ' / ' + Number((scene.duration || 0).toFixed(2)) + ' 秒';
   }
   function drawFrame(t) {
     scene.draw(ctx, t);
@@ -85,11 +96,23 @@ const studioPanel = (() => {
   play.addEventListener('click', () => {
     if (!scene?.duration || isConverting) return;
     if (request) return pause();
-    const offset = seek.valueAsNumber >= scene.duration ? 0 : seek.valueAsNumber;
-    const start = performance.now() - offset * 1000;
+    const offset = seek.valueAsNumber >= scene.duration - 0.005 ? 0 : seek.valueAsNumber;
+    let start = performance.now() - offset * 1000;
+    if (track()) {
+      const playing = audio = new Audio(URL.createObjectURL(track()));
+      playing.currentTime = offset;
+      playing.play().catch(() => {
+        if (audio !== playing) return;
+        pause();
+        showStatus('音频预览失败，请检查文件格式', 'error');
+      });
+    }
     play.textContent = '暂停';
     function tick(now) {
-      seek.value = Math.min(scene.duration, (now - start) / 1000);
+      // 声音播放时按音轨位置绘制。短配乐播完后，剩余画面仍正常前进。
+      if (audio && !audio.ended) start = now - audio.currentTime * 1000;
+      const seconds = (now - start) / 1000;
+      seek.value = Math.min(scene.duration, seconds);
       try {
         redraw();
       } catch (error) {
@@ -97,7 +120,7 @@ const studioPanel = (() => {
         showStatus(error.message, 'error');
         return;
       }
-      if (seek.valueAsNumber >= scene.duration) pause();
+      if (seconds >= scene.duration) pause();
       else request = requestAnimationFrame(tick);
     }
     request = requestAnimationFrame(tick);
@@ -113,7 +136,12 @@ const studioPanel = (() => {
         try {
           const tool = studioTargets[target];
           cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
-          if (target === 'terrain') {
+          if (target === 'spectrum') {
+            scene = await createAudioArt(files[0], {
+              cover: document.getElementById('song-cover').files[0],
+              title: document.getElementById('song-title').value
+            }, signal, showProgress);
+          } else if (target === 'terrain') {
             scene = await createTerrainScene(files[0]);
           } else if (tool.exhibit) {
             let text = document.getElementById('letter-text').value.trim();
@@ -151,8 +179,8 @@ const studioPanel = (() => {
       try {
         if (scene.exportGlb) blob = await scene.exportGlb();
         else if (!scene.duration) blob = await imageCanvasBlob(canvas, 'image/png');
-        else if (soundtrack.files[0]) {
-          blob = await recordSoundtrack(canvas, scene.duration, drawFrame, soundtrack.files[0], signal, showProgress);
+        else if (track()) {
+          blob = await recordSoundtrack(canvas, scene.duration, drawFrame, track(), signal, showProgress);
         } else blob = await exportAnimation(canvas, scene.duration, drawFrame, signal, showProgress);
       } finally {
         redraw();
@@ -172,6 +200,8 @@ const studioPanel = (() => {
       const tool = studioTargets[target];
       if (!currentFiles.length) soundtrack.value = subtitle.value = '';
       document.getElementById('movie-extras').hidden = !tool?.movie;
+      document.getElementById('movie-audio-field').hidden = target === 'spectrum';
+      document.getElementById('movie-extras-title').textContent = target === 'spectrum' ? '添加歌词字幕' : '添加音乐或字幕';
       panel.hidden = !tool;
       panel.disabled = busy;
       canvas.inert = busy;

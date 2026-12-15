@@ -25,6 +25,7 @@ const projectFiles = new Map([
   ['/glb-optimize.js', 'glb-optimize.js'],
   ['/video-edit.js', 'video-edit.js'],
   ['/editor-panel.js', 'editor-panel.js'],
+  ['/audio-art.js', 'audio-art.js'],
   ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);

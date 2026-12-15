@@ -46,6 +46,7 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
+  sound: { label: '音频', targets: ['spectrum'] },
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
@@ -138,6 +139,7 @@ function getFileExtension(filename) {
 }
 
 function normalizeSourceExtension(extension) {
+  if (['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac'].includes(extension)) return 'sound';
   if (['mp4', 'mov', 'webm', 'm4v'].includes(extension)) return 'video';
   if (extension === 'markdown') return 'md';
   if (extension === 'htm') return 'html';
@@ -292,7 +294,7 @@ function updateBatchMode() {
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
   const imagesOnly = sameExtension && extensions[0] === 'jpg';
   const hasWordFiles = extensions.includes('docx');
-  const singleOnly = extensions.some(ext => ['video', 'glb', 'xlsx'].includes(ext));
+  const singleOnly = extensions.some(ext => ['video', 'sound', 'glb', 'xlsx'].includes(ext));
   batchModeField.hidden = imagesOnly || singleOnly;
   mergeModeOption.disabled = hasWordFiles;
   if (currentFiles.length > 1 && hasWordFiles && batchMode.value === 'merge') {
@@ -305,7 +307,7 @@ function updateBatchMode() {
     batchHint.textContent = '可上下调整 2 至 8 段视频的拼接顺序。需要编辑单段时请移除其余片段。';
   } else if (singleOnly) {
     updateTargetOptions(currentFiles.length === 1 ? firstTargets : [], '截图讲义 PDF');
-    batchHint.textContent = '视频请单独选择或仅与视频拼接。表格、GLB 模型请一次处理一个。';
+    batchHint.textContent = '视频请单独选择或仅与视频拼接。音频、表格、GLB 模型请一次处理一个。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
     const creative = currentFiles.length === 1
@@ -406,6 +408,7 @@ function resetSelection() {
   for (const input of document.querySelectorAll('.tool-options input[type="file"]')) input.value = '';
   document.getElementById('cert-column').value = '';
   document.getElementById('letter-text').value = '';
+  document.getElementById('song-title').value = '';
 
   uploadZone.hidden = false;
   quickTools.hidden = false;

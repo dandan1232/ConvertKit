@@ -27,7 +27,7 @@
         <div class="hero-copy">
           <p class="hero-note">免费 · 无需注册 · 本地处理</p>
           <h1 id="hero-title">格式转换，<br><span>别搞得太复杂。</span></h1>
-          <p class="hero-description">拖入文件，选择想要的格式。文档、图片、视频和 3D 模型都在你的浏览器里处理。</p>
+          <p class="hero-description">拖入文件，选择想要的格式。文档、图片、音视频和 3D 模型都在你的浏览器里处理。</p>
           <div class="quick-tools" id="quick-tools">
             <h2>常用工具</h2>
             <div class="format-cloud">
@@ -52,7 +52,7 @@
             <span class="local-badge">仅本地读取</span>
           </div>
 
-          <input type="file" id="file-input" accept=".pdf,.docx,.xlsx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.m4v,.glb" multiple hidden>
+          <input type="file" id="file-input" accept=".pdf,.docx,.xlsx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.m4v,.glb,.mp3,.wav,.m4a,.ogg,.flac,.aac" multiple hidden>
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -62,7 +62,7 @@
             </div>
             <p class="upload-text">把文件拖到这里</p>
             <p class="upload-hint">或者 <span>点击选择文件</span> · 可一次选择多个</p>
-            <p class="upload-types">PDF、DOCX、XLSX、MD、HTML、TXT、JPG、PNG、WebP、MP4、WebM、MOV、M4V、GLB</p>
+            <p class="upload-types">PDF、DOCX、XLSX、MD、HTML、TXT、JPG、PNG、WebP、MP4、WebM、MOV、M4V、GLB、MP3、WAV、M4A、OGG、FLAC、AAC</p>
           </div>
 
           <div class="file-info" id="file-info" hidden>
@@ -202,6 +202,8 @@
 
           <fieldset class="tool-options" id="exhibit-options" hidden>
             <legend>展示设置</legend>
+            <label data-tools="spectrum">曲名<input id="song-title" type="text" maxlength="64" placeholder="留空使用文件名"></label>
+            <label data-tools="spectrum">专辑封面（可选）<input id="song-cover" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
             <label data-tools="packaging">包装类型
               <select id="package-type"><option value="box">纸盒</option><option value="can">易拉罐</option></select>
             </label>
@@ -226,8 +228,8 @@
             </label>
             <p class="batch-hint" id="studio-hint"></p>
             <details id="movie-extras">
-              <summary>添加音乐或字幕</summary>
-              <label>背景音乐<input type="file" accept="audio/*" id="movie-audio"></label>
+              <summary id="movie-extras-title">添加音乐或字幕</summary>
+              <label id="movie-audio-field">背景音乐<input type="file" accept="audio/*" id="movie-audio"></label>
               <label>字幕文件（UTF-8）<input type="file" accept=".srt" id="movie-srt"></label>
               <p class="batch-hint">配乐从头播放到视频结束，较短的音轨不循环。字幕会直接画在视频上。</p>
             </details>
@@ -291,6 +293,7 @@
   <script src="glb-optimize.js"></script>
   <script src="video-edit.js"></script>
   <script src="editor-panel.js"></script>
+  <script src="audio-art.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>
