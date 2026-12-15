@@ -36,6 +36,7 @@ const videoPanel = (() => {
       markEnd.hidden = document.getElementById('end-field').hidden = target === 'frame';
       addPage.hidden = document.getElementById('times-field').hidden = target !== 'pdf';
       document.getElementById('video-hint').textContent = ({
+        tutorial: '选取最多 10 分钟的录屏。会按画面变化提取操作步骤，快速闪过的细节可能遗漏。',
         subtitles: '源文件限 10 分钟、128 MB。可指定片段，字幕时间码对应原文件。',
         captions: '按原视频时间码显示字幕。可先播放原视频检查预览，导出后字幕会固定在画面上。请保持前台。',
         promo: '录屏将放进 3D 设备，自动推近和拉远。预览播放原声，导出时会混入循环配乐。请保持前台。',

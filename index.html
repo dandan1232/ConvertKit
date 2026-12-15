@@ -34,6 +34,7 @@
               <button type="button" id="tools-toggle" aria-expanded="false" aria-controls="tool-directory">查看全部工具</button>
             </div>
             <div class="format-cloud">
+              <button type="button" class="format-chip chip-mint" data-target="tutorial" data-accept=".mp4,.webm,.mov,.m4v">录屏转教程</button>
               <button type="button" class="format-chip chip-yellow" data-target="ranking" data-accept=".xlsx">Excel 排行榜</button>
               <button type="button" class="format-chip chip-pink" data-target="promo" data-accept=".mp4,.webm,.mov,.m4v">录屏转 3D 宣传片</button>
               <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
@@ -178,6 +179,29 @@
             </div>
             <label id="times-field">讲义截图时间（秒）<input type="text" id="clip-times" placeholder="如 1, 3.5, 12"></label>
             <p id="video-hint" class="batch-hint"></p>
+          </fieldset>
+
+          <fieldset class="tool-options" id="tutorial-options" hidden>
+            <legend>图文教程</legend>
+            <label>教程标题<input id="tutorial-title" type="text" maxlength="48" placeholder="留空使用录屏文件名"></label>
+            <div class="option-row">
+              <label>讲解来源
+                <select id="tutorial-narration">
+                  <option value="speech">识别录屏原声</option>
+                  <option value="srt">导入 SRT 字幕</option>
+                  <option value="none">仅截图和时间</option>
+                </select>
+              </label>
+              <label>最多提取
+                <select id="tutorial-steps">
+                  <option value="4">4 步</option><option value="8">8 步</option>
+                  <option value="12" selected>12 步</option><option value="18">18 步</option><option value="24">24 步</option>
+                </select>
+              </label>
+            </div>
+            <label id="tutorial-srt-field" hidden>字幕（UTF-8，按原视频时间）<input id="tutorial-srt" type="file" accept=".srt"></label>
+            <p class="batch-hint" id="tutorial-speech-hint">语音识别限源文件 128 MB、10 分钟。未识别出语音时会生成截图版。</p>
+            <p class="batch-hint">每步附原录屏时间和截图，讲解按时间匹配。PDF 带步骤书签，页面文字无法直接复制。</p>
           </fieldset>
 
           <fieldset class="tool-options" id="model-options" hidden>
@@ -329,6 +353,7 @@
   <script src="audio-art.js"></script>
   <script src="local-ai.js"></script>
   <script src="ranking.js"></script>
+  <script src="tutorial-tools.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>

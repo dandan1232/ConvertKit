@@ -49,7 +49,7 @@ const formatOptions = {
   sound: { label: '音频', targets: ['spectrum', 'subtitles'] },
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates', 'ranking'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
-  video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
+  video: { label: '视频', targets: ['promo', 'tutorial', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
     'music', 'subtitles', 'captions', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
@@ -63,6 +63,7 @@ const formatOptions = {
 
 const targetLabels = {
   ...editLabels,
+  tutorial: '录屏转图文教程 PDF',
   subtitles: '语音识别为 SRT 字幕',
   certificates: '批量生成证书 PDF',
   scan: '纸张纠偏扫描 PNG',
@@ -413,6 +414,7 @@ function resetSelection() {
   document.getElementById('song-title').value = '';
   document.getElementById('ranking-title').value = '';
   document.getElementById('ranking-unit').value = '';
+  document.getElementById('tutorial-title').value = '';
 
   uploadZone.hidden = false;
   quickTools.hidden = false;
@@ -515,12 +517,24 @@ function updateToolFields(id, target) {
   panel.disabled = isConverting;
 }
 
+const narration = document.getElementById('tutorial-narration');
+narration.addEventListener('change', () => {
+  hideStatus();
+  updateConvertButton();
+});
+
 // 更新转换按钮状态
 function updateConvertButton() {
   const target = targetFormat.value;
   updateToolFields('office-options', target);
   updateToolFields('exhibit-options', target);
-  updateToolFields('model-options', target);
+  const tutorial = target === 'tutorial';
+  const tutorialPanel = document.getElementById('tutorial-options');
+  tutorialPanel.hidden = !tutorial;
+  tutorialPanel.disabled = isConverting;
+  document.getElementById('tutorial-srt-field').hidden = narration.value !== 'srt';
+  document.getElementById('tutorial-speech-hint').hidden = narration.value !== 'speech';
+  updateToolFields('model-options', tutorial && narration.value === 'speech' ? 'subtitles' : target);
   scanPanel.update(target === 'scan' ? currentFiles[0] : null);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   const previewMedia = source === 'video' || (source === 'sound' && target === 'subtitles');
@@ -552,6 +566,7 @@ function updateConvertButton() {
   pageRangeInput.placeholder = target === 'cover' ? '留空使用第 1 页'
     : target === 'pages' ? '留空导出全部页面，多页打包为 ZIP' : pageImages ? '留空使用全部页面' : '';
   convertButtonLabel.textContent = target === 'terrain' ? '导出 GLB'
+    : tutorial ? '导出图文教程 PDF'
     : studioTargets[target] ? (studioTargets[target].movie ? '导出视频' : '导出 PNG')
     : imageOutput ? '生成 PDF'
     : pdfOutput && source !== 'video' ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
@@ -626,6 +641,23 @@ convertButton.addEventListener('click', async () => {
   }
   if (studioTargets[targetExt]) {
     await studioPanel.run(false);
+    return;
+  }
+  if (targetExt === 'tutorial') {
+    if (!videoPanel.validate()) return;
+    await runConversion('正在分析录屏...', async signal => {
+      const result = await createVideoTutorial(files[0], {
+        ...videoPanel.options(signal),
+        title: document.getElementById('tutorial-title').value.trim(),
+        maxSteps: Number(document.getElementById('tutorial-steps').value),
+        narration: narration.value,
+        language: document.getElementById('speech-language').value,
+        subtitle: document.getElementById('tutorial-srt').files[0]
+      }, showProgress);
+      signal.throwIfAborted();
+      downloadFile(result.blob, result.filename);
+      showStatus((result.note || '') + '已下载 ' + result.filename + '（' + formatFileSize(result.blob.size) + '）', 'success');
+    }, true);
     return;
   }
   if (targetExt === 'subtitles') {
