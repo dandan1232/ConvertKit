@@ -4,6 +4,23 @@ const JSZip = require('jszip');
 const { PDFDocument } = require('pdf-lib');
 const { openConverter, textFile, readDownload } = require('./browser-test-utils.cjs');
 
+test('手机上的快捷入口预选目标，移除后常规选择器仍可多选全部类型', async t => {
+  const page = await openConverter(t, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'), page.getByRole('button', { name: '视频转 GIF' }).tap()
+  ]);
+  assert.equal(chooser.isMultiple(), false);
+  await chooser.setFiles({ name: '片段.mp4', mimeType: 'video/mp4', buffer: Buffer.from('bad') });
+  assert.equal(await page.inputValue('#target-format'), 'gif');
+  assert.equal(await page.isVisible('#video-options'), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  await page.tap('#remove-file');
+  const [normal] = await Promise.all([page.waitForEvent('filechooser'), page.tap('#upload-zone')]);
+  assert.equal(normal.isMultiple(), true);
+  await normal.setFiles(textFile('笔记.txt', '内容'));
+  assert.equal(await page.inputValue('#target-format'), '');
+});
+
 test('手机宽度下点按转换按钮中心后可以下载 HTML', async t => {
   const page = await openConverter(t, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   await page.locator('#file-input').setInputFiles(textFile('手机.txt', '触摸转换'));

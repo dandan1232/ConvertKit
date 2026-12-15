@@ -3,6 +3,8 @@
 // DOM 元素
 const uploadZone = document.getElementById('upload-zone');
 const fileInput = document.getElementById('file-input');
+const quickTools = document.getElementById('quick-tools');
+const quickInput = document.getElementById('quick-input');
 const fileInfo = document.getElementById('file-info');
 const fileName = document.getElementById('file-name');
 const fileSize = document.getElementById('file-size');
@@ -141,6 +143,20 @@ function openFilePicker() {
   if (!isConverting) fileInput.click();
 }
 
+// 独立选择器限制快捷入口的文件类型，不影响常规拖放和「继续添加」。
+quickTools.addEventListener('click', event => {
+  const button = event.target.closest('button[data-target]');
+  if (!button || isConverting || currentFiles.length) return;
+  quickInput.accept = button.dataset.accept;
+  quickInput.multiple = button.hasAttribute('data-many');
+  quickInput.dataset.target = button.dataset.target;
+  quickInput.click();
+});
+quickInput.addEventListener('change', () => {
+  if (!currentFiles.length) appendFiles(quickInput.files, quickInput.dataset.target);
+  quickInput.value = '';
+});
+
 // 支持键盘打开文件选择器
 uploadZone.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
@@ -179,7 +195,7 @@ fileInput.addEventListener('change', () => {
   fileInput.value = '';
 });
 
-function appendFiles(fileList) {
+function appendFiles(fileList, requestedTarget) {
   if (isConverting || !fileList.length) return;
 
   const hadFiles = currentFiles.length > 0;
@@ -187,10 +203,22 @@ function appendFiles(fileList) {
   currentFiles = currentFiles.concat(Array.from(fileList));
   pageRangeInput.value = '';
   renderFileSelection(previousTarget);
+  if (requestedTarget) {
+    if (Array.from(targetFormat.options).some(option => option.value === requestedTarget)) {
+      targetFormat.value = requestedTarget;
+      updateConvertButton();
+    } else {
+      showStatus(requestedTarget === 'book'
+        ? '翻书视频需要一份多页 PDF 或至少两张图片。可点「继续添加」再选择翻书视频。'
+        : '所选文件不适用该工具，请选择可用的目标格式。', 'error');
+    }
+    fileInfo.scrollIntoView({ block: 'start' });
+  }
   if (!hadFiles) addFilesButton.focus({ preventScroll: true });
 }
 
 function renderFileSelection(previousTarget) {
+  quickTools.hidden = true;
   studioPanel.clear();
   clearBatchResults();
   const file = currentFiles[0];
@@ -341,6 +369,7 @@ function resetSelection() {
   for (const input of imageOptions.querySelectorAll('input')) input.value = '';
 
   uploadZone.hidden = false;
+  quickTools.hidden = false;
   fileInfo.hidden = true;
   batchControls.hidden = true;
 

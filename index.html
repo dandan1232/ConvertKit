@@ -27,14 +27,19 @@
         <div class="hero-copy">
           <p class="hero-note">免费 · 无需注册 · 本地处理</p>
           <h1 id="hero-title">格式转换，<br><span>别搞得太复杂。</span></h1>
-          <p class="hero-description">把文件放进来，选好目标格式，剩下的交给浏览器。没有上传等待，也不用担心隐私。</p>
-          <div class="format-cloud" aria-label="支持的文件格式">
-            <span class="format-chip chip-pdf">PDF</span><span class="format-chip chip-md">MD</span>
-            <span class="format-chip chip-html">HTML</span><span class="format-chip chip-word">WORD</span>
-            <span class="format-chip chip-epub">EPUB</span><span class="format-chip chip-txt">TXT</span>
-            <span class="format-chip chip-image">JPG / PNG / WebP</span>
-            <span class="format-chip chip-word">视频</span>
-            <span class="format-chip chip-md">3D / GLB</span>
+          <p class="hero-description">拖入文件，选择想要的格式。文档、图片、视频和 3D 模型都在你的浏览器里处理。</p>
+          <div class="quick-tools" id="quick-tools">
+            <h2>常用工具</h2>
+            <div class="format-cloud">
+              <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
+              <button type="button" class="format-chip chip-mint" data-target="device" data-accept=".jpg,.jpeg,.png,.webp">截图套设备</button>
+              <button type="button" class="format-chip chip-pink" data-target="gif" data-accept=".mp4,.webm,.mov,.m4v">视频转 GIF</button>
+              <button type="button" class="format-chip chip-mint" data-target="grid" data-accept=".mp4,.webm,.mov,.m4v">视频九宫格</button>
+              <button type="button" class="format-chip chip-pink" data-target="jpg" data-accept=".jpg,.jpeg,.png,.webp" data-many>图片压缩</button>
+              <button type="button" class="format-chip chip-yellow" data-target="pages" data-accept=".pdf">PDF 转 PNG</button>
+              <button type="button" class="format-chip chip-mint" data-target="spin" data-accept=".glb">GLB 旋转视频</button>
+            </div>
+            <input type="file" id="quick-input" hidden>
           </div>
         </div>
 
@@ -54,6 +59,7 @@
             </div>
             <p class="upload-text">把文件拖到这里</p>
             <p class="upload-hint">或者 <span>点击选择文件</span> · 可一次选择多个</p>
+            <p class="upload-types">PDF、DOCX、MD、HTML、TXT、JPG、PNG、WebP、MP4、WebM、MOV、M4V、GLB</p>
           </div>
 
           <div class="file-info" id="file-info" hidden>
