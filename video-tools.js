@@ -37,6 +37,7 @@ const videoPanel = (() => {
       addPage.hidden = document.getElementById('times-field').hidden = target !== 'pdf';
       document.getElementById('video-hint').textContent = ({
         subtitles: '源文件限 10 分钟、128 MB。可指定片段，字幕时间码对应原文件。',
+        captions: '按原视频时间码显示字幕。可先播放原视频检查预览，导出后字幕会固定在画面上。请保持前台。',
         promo: '录屏将放进 3D 设备，自动推近和拉远。预览播放原声，导出时会混入循环配乐。请保持前台。',
         reverse: '倒放最多 8 秒，不含声音，长边最多 640 像素。',
         music: '保留原声并混入循环配乐。请保持页面在前台。',

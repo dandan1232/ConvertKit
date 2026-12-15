@@ -50,7 +50,7 @@ const formatOptions = {
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
-    'music', 'subtitles', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
+    'music', 'subtitles', 'captions', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
   docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },

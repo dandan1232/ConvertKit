@@ -52,7 +52,8 @@ async function inspect(target) {
   const files = target === 'join' ? [testClip, testClip] : [testClip];
   const { blob, filename } = await editVideo(files, target, {
     speed: 2, rect: [25, 25, 50, 50], music: testSong, device: 'laptop', title: '转换演示',
-    end: ['blur', 'zoom', 'music', 'promo'].includes(target) ? 1.15 : null
+    cues: [{ start: 0, end: 1, text: 'ConvertKit 2026' }],
+    end: ['blur', 'zoom', 'music', 'promo', 'captions'].includes(target) ? 1.15 : null
   });
   const video = document.createElement('video');
   const url = URL.createObjectURL(blob);
@@ -72,6 +73,7 @@ async function inspect(target) {
     const pixel = x => Array.from(ctx.getImageData(x, 44, 1, 1).data);
     const stats = {
       filename, duration: video.duration, width: video.videoWidth, blue: pixel(20)[2],
+      subtitle: ctx.getImageData(58, 76, 44, 10).data.some((value, i) => i % 4 === 1 && value > 85),
       contrast: Math.abs(pixel(65)[1] - pixel(69)[1])
     };
     if (target !== 'reverse') {
@@ -120,13 +122,20 @@ test('本地录制并重读视频剪辑、拼接和带配乐的 3D 宣传片', {
   assert.ok(await page.locator('#video-preview').evaluate(v => Number.isFinite(v.duration) && v.currentTime < 0.1));
   await page.selectOption('#promo-device', 'phone');
   assert.ok(await page.isHidden('#edit-canvas'));
+  await page.selectOption('#target-format', 'subtitles');
+  await page.evaluate(() => resultQueue.offer(new Blob(['1\n00:00:00,000 --> 00:00:01,000\n你好']), '录屏.srt'));
+  await page.click('#continue-result');
+  assert.equal(await page.inputValue('#target-format'), 'captions');
+  assert.equal(await page.locator('#edit-srt').evaluate(input => input.files[0].name), '录屏.srt');
+  await page.click('#edit-preview');
+  await page.waitForSelector('#edit-canvas');
   await page.evaluate(() => appendFiles([testClip]));
   assert.equal(await page.inputValue('#target-format'), 'join');
   assert.equal(await page.locator('#batch-file-list [data-action="up"]').count(), 2);
   await page.click('#remove-file');
   const cues = await page.evaluate(() => readStudioCues(new File(['1\n00:00:00,000 --> 00:00:01,300\n字幕示例'], '字幕.srt')));
   assert.deepEqual(cues, [{ start: 0, end: 1.3, text: '字幕示例' }]);
-  for (const target of ['speed', 'music', 'reverse', 'blur', 'zoom', 'trimquiet', 'join', 'promo']) {
+  for (const target of ['speed', 'music', 'reverse', 'blur', 'zoom', 'trimquiet', 'join', 'promo', 'captions']) {
     await t.test(target, async () => {
       const result = await page.evaluate(inspect, target);
       assert.match(result.filename, /\.(mp4|webm)$/);
@@ -137,6 +146,7 @@ test('本地录制并重读视频剪辑、拼接和带配乐的 3D 宣传片', {
       if (target === 'speed') assert.ok(result.duration < 2.3);
       if (target === 'join') assert.ok(result.duration > 4);
       if (target === 'blur') assert.ok(result.contrast < 40);
+      if (target === 'captions') assert.ok(result.subtitle, '字幕像素应位于画面下方');
       if (target === 'trimquiet') assert.ok(result.duration < 2.45);
       if (target === 'music' || target === 'promo') {
         assert.ok(result.original > 0.02, '应包含原声');

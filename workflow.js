@@ -9,6 +9,18 @@ const resultQueue = (() => {
   next.addEventListener('click', () => {
     if (!results.length || isConverting) return;
     const files = results.map(({blob, filename}) => new File([blob], filename, { type: blob.type }));
+    if (targetFormat.value === 'subtitles') {
+      const video = normalizeSourceExtension(getFileExtension(currentFiles[0].name)) === 'video';
+      const transfer = new DataTransfer();
+      transfer.items.add(files[0]);
+      targetFormat.value = video ? 'captions' : 'spectrum';
+      targetFormat.dispatchEvent(new Event('change'));
+      const input = document.getElementById(video ? 'edit-srt' : 'movie-srt');
+      input.files = transfer.files;
+      if (!video) document.getElementById('movie-extras').open = true;
+      input.focus();
+      return;
+    }
     resetSelection();
     batchMode.value = 'individual';
     appendFiles(files);
@@ -17,6 +29,13 @@ const resultQueue = (() => {
   return {
     clear,
     offer(blob, filename) {
+      if (targetFormat.value === 'subtitles' && filename.endsWith('.srt') && typeof DataTransfer === 'function') {
+        results = [{ blob, filename }];
+        next.hidden = false;
+        next.textContent = normalizeSourceExtension(getFileExtension(currentFiles[0].name)) === 'video'
+          ? '把字幕加到原视频' : '用这份字幕制作频谱视频';
+        return;
+      }
       const items = currentBatch && filename === 'convertkit-batch.zip'
         ? currentBatch.entries.filter(item => item.success)
         : [{ blob, filename }];

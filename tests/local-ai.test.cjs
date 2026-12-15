@@ -66,6 +66,9 @@ test('语音片段生成原时间轴 SRT，处理重叠和没有结束时间的�
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#convert-button')]);
   assert.equal(download.suggestedFilename(), result.filename);
   assert.equal((await readDownload(download)).toString('utf8'), result.text);
+  await page.click('#continue-result');
+  assert.equal(await page.inputValue('#target-format'), 'spectrum');
+  assert.equal(await page.locator('#movie-srt').evaluate(input => input.files[0].text()), result.text);
   assert.match(result.messages.join(','), /Hugging Face/);
   assert.equal(result.text, '1\r\n00:00:00,500 --> 00:00:00,910\r\n第一句\r\n\r\n' +
     '2\r\n00:00:00,910 --> 00:00:01,500\r\n第二句\r\n');

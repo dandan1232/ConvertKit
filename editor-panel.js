@@ -1,4 +1,5 @@
 const editLabels = {
+  captions: '把 SRT 字幕加到视频',
   promo: '3D 录屏宣传片', join: '拼接视频', speed: '调整速度', reverse: '倒放视频',
   music: '添加背景音乐', blur: '局部打码', trimquiet: '自动剪停顿', zoom: '自动放大画面'
 };
@@ -9,6 +10,8 @@ const editorPanel = (() => {
   const device = document.getElementById('promo-device');
   const title = document.getElementById('promo-title');
   const music = document.getElementById('edit-music');
+  const subtitle = document.getElementById('edit-srt');
+  let cues;
   const canvas = document.getElementById('edit-canvas');
   const ctx = canvas.getContext('2d');
   const box = [...document.querySelectorAll('#mask-rect input')];
@@ -25,6 +28,7 @@ const editorPanel = (() => {
     cancelAnimationFrame(frame);
     scene?.dispose();
     scene = null;
+    cues = null;
     preview.hidden = false;
     canvas.hidden = true;
   }
@@ -35,6 +39,9 @@ const editorPanel = (() => {
     const progress = (video.currentTime - start) / ((end || video.duration) - start);
     if (scene) {
       scene.draw(ctx, Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0);
+    } else if (cues) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      drawStudioCue(ctx, cues, video.currentTime);
     } else {
       const [x, y, w, h] = options().rect;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -51,7 +58,7 @@ const editorPanel = (() => {
   document.getElementById('video-options').addEventListener('input', draw);
   for (const id of ['mark-start', 'mark-end']) document.getElementById(id).addEventListener('click', draw);
   panel.addEventListener('input', event => {
-    if (event.target === device || event.target === title) clear();
+    if (event.target === device || event.target === title || event.target === subtitle) clear();
     else draw();
   });
   preview.addEventListener('click', async () => {
@@ -64,6 +71,7 @@ const editorPanel = (() => {
         await resolveMediaDuration(video, signal);
         scene = await createPromoScene(video, options());
       }
+      if (currentTool === 'captions') cues = await readStudioCues(subtitle.files[0]);
       canvas.height = scene ? 720 : Math.max(1, Math.round(1280 * video.videoHeight / video.videoWidth));
       canvas.hidden = false;
       preview.hidden = true;
@@ -75,7 +83,7 @@ const editorPanel = (() => {
       if (currentTool !== target || currentFile !== file) {
         clear();
         if (currentFile !== file) {
-          music.value = title.value = '';
+          music.value = title.value = subtitle.value = '';
           device.value = 'laptop';
         }
         currentTool = target;
@@ -87,6 +95,7 @@ const editorPanel = (() => {
     async convert(files, target, signal) {
       const selected = options();
       const settings = { ...videoPanel.options(signal), ...selected };
+      if (target === 'captions') settings.cues = await readStudioCues(subtitle.files[0]);
       if (!['music', 'promo'].includes(target)) settings.music = null;
       return editVideo(files, target, settings, showProgress);
     }

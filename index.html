@@ -192,6 +192,7 @@
               <label>片头与片尾<input type="text" id="promo-title" maxlength="36" placeholder="选填标题"></label>
             </div>
             <label data-tools="music promo">背景音乐（宣传片可留空）<input type="file" accept="audio/*" id="edit-music"></label>
+            <label data-tools="captions">字幕文件（UTF-8）<input type="file" accept=".srt" id="edit-srt"></label>
             <label data-tools="speed">播放速度<select id="edit-speed">
               <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1.25">1.25 倍</option>
               <option value="1.5">1.5 倍</option><option value="2" selected>2 倍</option><option value="4">4 倍</option>
@@ -203,7 +204,7 @@
               <label>区域高度 (%)<input type="number" value="25" min="1" max="100"></label>
             </div>
             <p class="batch-hint" data-tools="blur">黄框显示固定打码区域，预览时可修改数值。导出后请核对敏感信息是否遮好。</p>
-            <div data-tools="blur promo">
+            <div data-tools="blur promo captions">
               <button type="button" id="edit-preview" class="small-action">预览当前画面</button>
               <canvas id="edit-canvas" aria-label="编辑预览" width="1280" height="720" hidden></canvas>
             </div>

@@ -77,18 +77,7 @@ const studioPanel = (() => {
   }
   function drawFrame(t) {
     scene.draw(ctx, t);
-    const seconds = t * scene.duration;
-    const cue = cues.find(item => seconds >= item.start && seconds < item.end);
-    if (!cue) return;
-    ctx.save();
-    ctx.font = 'bold 36px "Microsoft YaHei", sans-serif';
-    ctx.textAlign = 'center';
-    const width = Math.min(1130, ctx.measureText(cue.text).width);
-    ctx.fillStyle = 'rgba(0,0,0,.72)';
-    ctx.fillRect(640 - width / 2 - 18, 620, width + 36, 61);
-    ctx.fillStyle = 'white';
-    ctx.fillText(cue.text, 640, 664, 1130);
-    ctx.restore();
+    drawStudioCue(ctx, cues, t * scene.duration);
   }
   seek.addEventListener('input', () => {
     pause();
@@ -214,7 +203,34 @@ const studioPanel = (() => {
   };
 })();
 
+function drawStudioCue(ctx, cues, seconds) {
+  const cue = cues.find(item => seconds >= item.start && seconds < item.end);
+  if (!cue) return;
+  const { width, height } = ctx.canvas;
+  const font = Math.min(width * 0.05, height * 0.05);
+  const maxWidth = width * 0.88;
+  ctx.save();
+  ctx.font = 'bold ' + font + 'px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const lines = [cue.text];
+  if (ctx.measureText(cue.text).width > maxWidth) {
+    const chars = Array.from(cue.text);
+    const mid = Math.ceil(chars.length / 2);
+    lines.splice(0, 1, chars.slice(0, mid).join(''), chars.slice(mid).join(''));
+  }
+  const boxWidth = Math.min(maxWidth, Math.max(...lines.map(text => ctx.measureText(text).width))) + font;
+  const boxHeight = (lines.length * 1.25 + 0.45) * font;
+  const top = height * 0.945 - boxHeight;
+  ctx.fillStyle = 'rgba(0,0,0,.72)';
+  ctx.fillRect((width - boxWidth) / 2, top, boxWidth, boxHeight);
+  ctx.fillStyle = 'white';
+  lines.forEach((text, i) => ctx.fillText(text, width / 2, top + font * (0.85 + i * 1.25), maxWidth));
+  ctx.restore();
+}
+
 async function readStudioCues(file) {
+  if (!file) throw new Error('请选择一份 SRT 字幕文件');
   if (file.size > 2 * 1024 * 1024) throw new Error('字幕文件超过 2 MB，请先截取需要的段落');
   const stamp = value => {
     const m = value.match(/^(\d+):(\d\d):(\d\d)[,.](\d{3})$/);

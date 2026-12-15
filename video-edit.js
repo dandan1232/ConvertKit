@@ -383,7 +383,7 @@
   async function editVideo(files, target, options = {}, progress = () => {}) {
     const { signal } = options;
     check(signal);
-    if (!['join', 'speed', 'reverse', 'music', 'blur', 'trimquiet', 'zoom', 'promo'].includes(target)) {
+    if (!['join', 'speed', 'reverse', 'music', 'blur', 'trimquiet', 'zoom', 'promo', 'captions'].includes(target)) {
       throw new Error('暂不支持这种视频编辑方式');
     }
     const join = target === 'join';
@@ -407,6 +407,9 @@
         throw new Error('请检查视频起止时间，终点不能超出视频时长');
       }
       const canvas = outputCanvas(first, target);
+      if (target === 'captions' && !options.cues?.some(cue => cue.end > start && cue.start < end)) {
+        throw new Error('所选片段没有对应字幕，请核对 SRT 文件和起止时间');
+      }
       const base = join ? 'convertkit' : files[0].name.replace(/\.[^.]+$/, '');
       const result = blob => ({ blob, filename: base + '-' + target + '.' + blob.type.split('/')[1] });
       if (target === 'reverse') return result(await reverseVideo(first, canvas, start, end, signal, progress));
@@ -458,6 +461,7 @@
           if (join) levels[index].value = fade;
           fit(ctx, video, fade);
           blur?.(ctx);
+          if (target === 'captions') drawStudioCue(ctx, options.cues, video.currentTime);
         }
         if (video.ended || elapsed >= length) {
           video.pause();
