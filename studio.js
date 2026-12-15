@@ -1,4 +1,5 @@
 const studioTargets = {
+  photoshoot: { label: '3D 商品摄影棚 ZIP', hint: '拖动调整第一张照片的角度，滚轮缩放，Home 复位。其余六张自动构图。' },
   ranking: { label: '动态排行榜视频', movie: true, hint: '至少需要两个时间点和两个对象。建议先拖动进度条核对排名。' },
   depth: { label: '照片转景深视频', movie: true, hint: '根据照片估计远近，移动相机生成 6 秒循环视频。' },
   spectrum: { label: '音乐频谱视频', movie: true, hint: '按实际声音绘制动画，保留原曲。音频限 128 MB、10 分钟，可选 SRT 歌词。' },
@@ -127,7 +128,12 @@ const studioPanel = (() => {
         try {
           const tool = studioTargets[target];
           cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
-          if (target === 'ranking') {
+          if (target === 'photoshoot') {
+            scene = await createProductStudio(files[0], {
+              background: document.getElementById('product-background').value,
+              lighting: document.getElementById('product-lighting').value
+            }, signal, showProgress);
+          } else if (target === 'ranking') {
             scene = await createRankingScene(files[0], {
               title: document.getElementById('ranking-title').value.trim(),
               unit: document.getElementById('ranking-unit').value.trim(),
@@ -160,7 +166,7 @@ const studioPanel = (() => {
             scene = await createPhotoScene(files, target, pageRangeInput.value, signal);
           }
           signal.throwIfAborted();
-          canvas.height = target === 'cover' ? 1440 : 720;
+          canvas.height = target === 'cover' ? 1440 : target === 'photoshoot' ? 1280 : 720;
           canvas.dataset.target = target;
           canvas.hidden = false;
           preview.hidden = true;
@@ -177,7 +183,8 @@ const studioPanel = (() => {
       if (previewOnly) return;
       let blob;
       try {
-        if (scene.exportGlb) blob = await scene.exportGlb();
+        if (scene.exportZip) blob = await scene.exportZip(signal, showProgress);
+        else if (scene.exportGlb) blob = await scene.exportGlb();
         else if (!scene.duration) blob = await imageCanvasBlob(canvas, 'image/png');
         else if (track()) {
           blob = await recordSoundtrack(canvas, scene.duration, drawFrame, track(), signal, showProgress);

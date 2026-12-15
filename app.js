@@ -48,7 +48,7 @@ const libraryLoads = new Map();
 const formatOptions = {
   sound: { label: '音频', targets: ['spectrum', 'subtitles'] },
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates', 'ranking'] },
-  glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
+  glb: { label: '3D 模型 GLB', targets: ['modelpng', 'photoshoot', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'tutorial', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
     'music', 'subtitles', 'captions', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
@@ -566,6 +566,7 @@ function updateConvertButton() {
   pageRangeInput.placeholder = target === 'cover' ? '留空使用第 1 页'
     : target === 'pages' ? '留空导出全部页面，多页打包为 ZIP' : pageImages ? '留空使用全部页面' : '';
   convertButtonLabel.textContent = target === 'terrain' ? '导出 GLB'
+    : target === 'photoshoot' ? '打包下载 7 张商品图'
     : tutorial ? '导出图文教程 PDF'
     : studioTargets[target] ? (studioTargets[target].movie ? '导出视频' : '导出 PNG')
     : imageOutput ? '生成 PDF'

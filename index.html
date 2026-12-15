@@ -36,6 +36,7 @@
             <div class="format-cloud">
               <button type="button" class="format-chip chip-mint" data-target="tutorial" data-accept=".mp4,.webm,.mov,.m4v">录屏转教程</button>
               <button type="button" class="format-chip chip-yellow" data-target="ranking" data-accept=".xlsx">Excel 排行榜</button>
+              <button type="button" class="format-chip chip-pink" data-target="photoshoot" data-accept=".glb">3D 商品摄影棚</button>
               <button type="button" class="format-chip chip-pink" data-target="promo" data-accept=".mp4,.webm,.mov,.m4v">录屏转 3D 宣传片</button>
               <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
               <button type="button" class="format-chip chip-mint" data-target="text3d">3D 立体字</button>
@@ -242,6 +243,19 @@
 
           <fieldset class="tool-options" id="exhibit-options" hidden>
             <legend>展示设置</legend>
+            <div class="option-row" data-tools="photoshoot">
+              <label>拍摄背景
+                <select id="product-background">
+                  <option value="white">纯白</option><option value="dark">深灰</option><option value="transparent">透明</option>
+                </select>
+              </label>
+              <label>灯光风格
+                <select id="product-lighting">
+                  <option value="soft">柔光</option><option value="dramatic">轮廓光</option>
+                </select>
+              </label>
+            </div>
+            <p class="batch-hint" data-tools="photoshoot">导出当前视角、正面、左前方、右前方、侧面、背面和俯视图。每张为 2048 × 2048 PNG，透明底保留投影。</p>
             <p class="batch-hint" data-tools="ranking">使用首张工作表，按表内时间顺序播放。第一列填月份或年份，后面每列一个对象。也支持「时间、名称、数值」三列。<a href="examples/ranking.xlsx" download="排行榜示例.xlsx">下载 Excel 示例</a></p>
             <label data-tools="ranking">榜单标题<input id="ranking-title" maxlength="24" placeholder="留空使用文件名"></label>
             <div class="option-row" data-tools="ranking">
@@ -354,6 +368,7 @@
   <script src="local-ai.js"></script>
   <script src="ranking.js"></script>
   <script src="tutorial-tools.js"></script>
+  <script src="photo-studio.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>

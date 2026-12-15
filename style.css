@@ -354,8 +354,8 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 #continue-result { width: 100%; margin-top: 12px; }
 #video-preview.audio-only { height: 54px; min-height: 0; }
 #studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }
-#studio-canvas[data-target="cover"] {
-  max-width: 285px; justify-self: center;
+#studio-canvas[data-target="cover"] { max-width: 285px; justify-self: center; }
+#studio-canvas:is([data-target="cover"], [data-target="photoshoot"]) {
   background: repeating-conic-gradient(var(--surface) 0 25%, var(--page) 0 50%) 0 0 / 20px 20px;
 }
 #studio-seek { flex: 1; min-width: 65px; height: 38px; accent-color: var(--blue); }
