@@ -17,7 +17,7 @@
 
 | 源格式 | 目标格式 |
 |--------|----------|
-| PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字) |
+| PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字)，逐页转 PNG |
 | Word (.docx) | Markdown, TXT |
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
@@ -25,6 +25,8 @@
 | 图片 (.jpg/.jpeg/.png) | PDF |
 
 PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识别，扫描件的 PDF 合并和提取页面可直接使用。
+
+选择单份 PDF 和「逐页转 PNG」，可保留原页面排版，包括扫描件。页码留空时导出全部页面，也可填入 3, 1-2。单页直接下载 PNG，多页按填写顺序打包为 ZIP。图片长边最多 3200 像素，图片总量超过 192 MB 时请分段导出。
 
 ## 快速开始
 
@@ -71,7 +73,7 @@ Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文�
 
 ## 测试
 
-安装 Node.js 20 或更高版本，以及 Chrome、Chromium 或 Edge。然后在项目目录运行以下命令。
+安装 Node.js 22.13 或更高版本，以及 Chrome、Chromium 或 Edge。然后在项目目录运行以下命令。
 
 ```bash
 npm install

@@ -7,7 +7,7 @@
     "start": "npm run dev",
     "dev": "npx http-server -p 8080 -o",
     "serve": "npx http-server -p 8080",
-    "test": "node --test tests/convertkit.test.cjs tests/pdf-tools.test.cjs tests/batch-results.test.cjs tests/word-tools.test.cjs"
+    "test": "node --test --test-concurrency=2 tests/convertkit.test.cjs tests/pdf-tools.test.cjs tests/batch-results.test.cjs tests/word-tools.test.cjs tests/pdf-images.test.cjs"
   },
   "repository": {
     "type": "git",
@@ -32,6 +32,7 @@
     "http-server": "^14.1.1",
     "mammoth": "1.13.0",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "playwright-core": "^1.55.0"
   },
   "dependencies": {

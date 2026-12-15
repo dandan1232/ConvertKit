@@ -24,6 +24,51 @@ async function extractPdfPages(file, pageRange) {
   return await savePdfToolDocument(output);
 }
 
+async function renderPdfPage(pdf, number, maxSide = 3200) {
+  const page = await pdf.getPage(number);
+  try {
+    const { width, height } = page.getViewport({ scale: 1 });
+    const scale = Math.min(2, maxSide / Math.max(width, height));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    await page.render({ canvas, viewport, background: '#fff' }).promise;
+    return canvas;
+  } catch {
+    throw new Error('无法渲染 PDF 第 ' + number + ' 页，请检查页面内容或分段导出');
+  } finally {
+    page.cleanup();
+  }
+}
+
+async function exportPdfImages(file, range) {
+  const base = file.name.replace(/\.pdf$/i, '') || 'convertkit';
+  return withPdfDocument(file, async pdf => {
+    const indices = parsePdfPageRange(range?.trim() || '1-' + pdf.numPages, pdf.numPages);
+    const zip = indices.length > 1 ? createZip() : null;
+    let totalSize = 0;
+    for (const [position, index] of indices.entries()) {
+      const number = index + 1;
+      const filename = base + '-' + String(number).padStart(3, '0') + '.png';
+      showProgress('正在导出第 ' + number + ' 页（' + (position + 1) + ' / ' + indices.length + '）');
+      const canvas = await renderPdfPage(pdf, number);
+      try {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob?.size) throw new Error('第 ' + number + ' 页生成 PNG 失败，请重试');
+        totalSize += blob.size;
+        if (totalSize > 192 * 1024 * 1024) throw new Error('图片总大小超过 192 MB，请按页码分段导出');
+        if (!zip) return { blob, filename };
+        zip.file(filename, blob);
+      } finally {
+        canvas.width = 0;
+      }
+    }
+    showProgress('正在打包 PNG 图片...');
+    return { blob: await zip.generateAsync({ type: 'blob' }), filename: base + '-pages.zip' };
+  });
+}
+
 async function imagesToPdf(files) {
   if (!files.length) {
     throw new Error('请至少选择一张 JPG 或 PNG 图片');

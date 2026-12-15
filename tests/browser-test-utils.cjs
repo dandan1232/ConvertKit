@@ -56,6 +56,12 @@ async function openConverter(t, contextOptions, { preparePage } = {}) {
     if (/\/jszip(?:\.min)?\.js$/.test(url.pathname)) return route.fulfill({ path: jszipScript });
     if (url.pathname.endsWith('/pdf-lib.min.js')) return route.fulfill({ path: pdfLibScript });
     if (url.pathname.endsWith('/mammoth.browser.min.js')) return route.fulfill({ path: mammothScript });
+    const pdfjs = url.pathname.match(/^\/npm\/pdfjs-dist@6\.5\.438\/legacy\/build\/(pdf(?:\.worker)?\.min\.mjs)$/);
+    if (pdfjs) return route.fulfill({
+      path: require.resolve('pdfjs-dist/legacy/build/' + pdfjs[1]),
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      contentType: 'text/javascript'
+    });
     return route.abort();
   });
 

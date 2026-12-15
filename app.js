@@ -49,6 +49,7 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  pages: '逐页转 PNG',
   html: 'HTML',
   md: 'Markdown',
   txt: '纯文本',
@@ -225,6 +226,7 @@ function updateBatchMode() {
     batchHint.textContent = '每张图片占一页，可拖动或使用上下移动按钮调整顺序。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
     const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
+    if (pdfOutput && currentFiles.length === 1) targets.push('pages');
     const pdfLabel = currentFiles.length === 1 ? '提取页面（PDF）' : '合并 PDF';
     updateTargetOptions(sameExtension ? targets : [], pdfLabel);
     batchHint.textContent = sameExtension
@@ -384,8 +386,10 @@ function updateConvertButton() {
   const pdfOutput = targetFormat.value === 'pdf';
   const imageOutput = pdfOutput && isImageSelection();
   const extracting = pdfOutput && !imageOutput && currentFiles.length === 1;
-  pageRangeField.hidden = !extracting;
-  pageRangeInput.disabled = isConverting || !extracting;
+  const pageImages = targetFormat.value === 'pages';
+  pageRangeField.hidden = !extracting && !pageImages;
+  pageRangeInput.disabled = isConverting || pageRangeField.hidden;
+  pageRangeInput.placeholder = pageImages ? '留空导出全部页面，多页打包为 ZIP' : '';
   convertButtonLabel.textContent = imageOutput ? '生成 PDF'
     : pdfOutput ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
   convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
@@ -436,6 +440,8 @@ convertButton.addEventListener('click', async () => {
         blob: await imagesToPdf(files),
         filename: files.length === 1 ? files[0].name.replace(/\.[^.]+$/i, '.pdf') : 'convertkit-images.pdf'
       };
+    } else if (sourceExt === 'pdf' && targetExt === 'pages') {
+      result = { success: true, ...await exportPdfImages(files[0], pageRange) };
     } else if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
       result = {
         success: true,
@@ -739,7 +745,7 @@ function pdfToDocx(file) {
   return pdfFilesToDocx([file]);
 }
 
-async function readPdfPages(file) {
+async function withPdfDocument(file, operation) {
   const baseUrl = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
   let pdfjs;
   try {
@@ -757,7 +763,18 @@ async function readPdfPages(file) {
   });
 
   try {
-    const pdf = await task.promise;
+    return await operation(await task.promise);
+  } catch (error) {
+    if (error.name === 'PasswordException') throw new Error('请先解除 PDF 密码保护');
+    if (error.name === 'InvalidPDFException') throw new Error('无法读取 PDF，请检查文件是否损坏');
+    throw error;
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function readPdfPages(file) {
+  return withPdfDocument(file, async pdf => {
     const pages = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
@@ -765,9 +782,7 @@ async function readPdfPages(file) {
       pages.push(groupPdfTextItems(textContent.items));
     }
     return pages;
-  } finally {
-    await task.destroy();
-  }
+  });
 }
 
 async function pdfFilesToDocx(files) {
