@@ -179,6 +179,7 @@ quickTools.addEventListener('click', event => {
   quickInput.click();
 });
 quickInput.addEventListener('change', () => {
+  if (quickInput.dataset.target === 'pdf' && quickInput.accept === '.pdf') batchMode.value = 'merge';
   if (!currentFiles.length) appendFiles(quickInput.files, quickInput.dataset.target);
   quickInput.value = '';
 });

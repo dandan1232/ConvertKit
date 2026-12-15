@@ -29,18 +29,22 @@
           <h1 id="hero-title">格式转换，<br><span>别搞得太复杂。</span></h1>
           <p class="hero-description">拖入文件，选择想要的格式。文档、图片、音视频和 3D 模型都在你的浏览器里处理。</p>
           <div class="quick-tools" id="quick-tools">
-            <h2>常用工具</h2>
+            <div class="tools-heading">
+              <h2 id="tools-title">常用工具</h2>
+              <button type="button" id="tools-toggle" aria-expanded="false" aria-controls="tool-directory">查看全部工具</button>
+            </div>
             <div class="format-cloud">
               <button type="button" class="format-chip chip-pink" data-target="promo" data-accept=".mp4,.webm,.mov,.m4v">录屏转 3D 宣传片</button>
               <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
-              <button type="button" class="format-chip chip-mint" data-target="device" data-accept=".jpg,.jpeg,.png,.webp">截图套设备</button>
+              <button type="button" class="format-chip chip-mint" data-target="text3d">3D 立体字</button>
               <button type="button" class="format-chip chip-pink" data-target="gif" data-accept=".mp4,.webm,.mov,.m4v">视频转 GIF</button>
-              <button type="button" class="format-chip chip-mint" data-target="grid" data-accept=".mp4,.webm,.mov,.m4v">视频九宫格</button>
-              <button type="button" class="format-chip chip-pink" data-target="jpg" data-accept=".jpg,.jpeg,.png,.webp" data-many>图片压缩</button>
-              <button type="button" class="format-chip chip-yellow" data-target="pages" data-accept=".pdf">PDF 转 PNG</button>
-              <button type="button" class="format-chip chip-pink" data-target="ocr" data-accept=".pdf,.jpg,.jpeg,.png,.webp">图片识字 OCR</button>
-              <button type="button" class="format-chip chip-mint" data-target="spin" data-accept=".glb">GLB 旋转视频</button>
-              <button type="button" class="format-chip chip-yellow" data-target="text3d">制作 3D 立体字</button>
+              <button type="button" class="format-chip chip-mint" data-target="jpg" data-accept=".jpg,.jpeg,.png,.webp" data-many>图片压缩</button>
+              <button type="button" class="format-chip chip-yellow" data-target="ocr" data-accept=".pdf,.jpg,.jpeg,.png,.webp">图片识字 OCR</button>
+            </div>
+            <div id="tool-directory" hidden>
+              <input type="search" id="tool-search" aria-label="搜索工具" placeholder="搜索工具，如字幕、扫描、GLB" autocomplete="off">
+              <div id="tool-list" aria-labelledby="tools-title"></div>
+              <p class="batch-hint" id="tool-empty" role="status" hidden>没找到匹配的工具。试试文件格式或更短的关键词。</p>
             </div>
             <input type="file" id="quick-input" hidden>
           </div>

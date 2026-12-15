@@ -1,3 +1,86 @@
+// 目录沿用常用工具的文件选择器，按来源限制可选格式和数量。
+(() => {
+  const toggle = document.getElementById('tools-toggle');
+  const directory = document.getElementById('tool-directory');
+  const search = document.getElementById('tool-search');
+  const list = document.getElementById('tool-list');
+  const photos = '.jpg,.jpeg,.png,.webp';
+  const video = '.mp4,.webm,.mov,.m4v';
+  const audio = '.mp3,.wav,.m4a,.ogg,.flac,.aac';
+  const pages = '.pdf,' + photos;
+  const labels = {
+    device: '截图套设备', book: '3D 翻书视频', promo: '录屏转 3D 宣传片', text3d: '制作 3D 立体字',
+    grid: '视频九宫格', gif: '视频转 GIF', pages: 'PDF 转 PNG', ocr: '图片或 PDF 识字 OCR',
+    docx: 'PDF 转 Word', wordimages: '提取 Word 图片 ZIP', subtitles: '自动字幕 SRT', depth: '照片景深动画'
+  };
+  function group(title, accept, targets, many = [], names = {}) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    section.append(heading);
+    for (const target of targets) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = names[target] || labels[target] || targetLabels[target] || studioTargets[target].label;
+      button.dataset.target = target;
+      button.dataset.accept = accept;
+      button.toggleAttribute('data-many', many.includes(target));
+      const fullLabel = targetLabels[target] || studioTargets[target]?.label || '';
+      button.dataset.search = [title, accept, button.textContent, fullLabel].join(' ').toLowerCase();
+      section.append(button);
+    }
+    list.append(section);
+  }
+  group('3D 创作', photos, ['text3d', 'device', 'packaging', 'logo', 'depth', 'gallery', 'spinpage', 'terrain', 'stl'],
+    ['gallery', 'spinpage'], { stl: '图片浮雕 STL' });
+  group('图片与 PDF', pages, ['cover', 'book', 'album', 'ocr'], ['book', 'album']);
+  group('音乐与音频', audio, formatOptions.sound.targets);
+  group('视频编辑', video, ['join', ...formatOptions.video.targets],
+    ['join'], { pdf: '截图讲义 PDF' });
+  group('GLB 模型', '.glb', formatOptions.glb.targets);
+  group('PDF 文档', '.pdf', ['pdf', 'pages', 'pdflong', 'pdfcompress', 'pdfdiff', 'docx'],
+    ['pdf', 'pdfdiff'], { pdf: '合并或提取 PDF' });
+  group('图片处理', photos, ['scan', 'cleanmeta', ...imageTargets, ...combinedImages],
+    [...imageTargets, ...combinedImages], { pdf: '图片合成 PDF' });
+  group('Excel 表格', '.xlsx', formatOptions.xlsx.targets);
+  group('Word 文档', '.docx', ['wordimages', ...formatOptions.docx.targets]);
+  group('Markdown 文档', '.md,.markdown', formatOptions.md.targets);
+  group('HTML 网页', '.html,.htm', formatOptions.html.targets);
+  group('TXT 文本', '.txt', formatOptions.txt.targets);
+
+  function filter() {
+    const terms = search.value.toLowerCase().trim().split(/\s+/);
+    for (const section of list.children) {
+      let found = false;
+      for (const button of section.querySelectorAll('button')) {
+        button.hidden = !terms.every(term => button.dataset.search.includes(term));
+        if (!button.hidden) found = true;
+      }
+      section.hidden = !found;
+    }
+    list.scrollTop = 0;
+    document.getElementById('tool-empty').hidden = Boolean(list.querySelector('section:not([hidden])'));
+  }
+  toggle.addEventListener('click', () => {
+    const open = directory.hidden;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '返回常用工具' : '查看全部工具';
+    document.getElementById('tools-title').textContent = open ? '全部工具' : '常用工具';
+    quickTools.querySelector('.format-cloud').hidden = open;
+    directory.hidden = !open;
+    search.value = '';
+    filter();
+    if (open && matchMedia('(pointer: fine)').matches) search.focus();
+    else toggle.focus();
+  });
+  search.addEventListener('input', filter);
+  directory.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && !search.value) toggle.click();
+    if (event.key === 'Enter' && event.target === search) list.querySelector('button:not([hidden])')?.click();
+  });
+})();
+
 // 只保留当前结果的引用，不从磁盘重新读取下载的文件，也不解压任意归档。
 const resultQueue = (() => {
   const next = document.getElementById('continue-result');

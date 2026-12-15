@@ -8,6 +8,58 @@ async function run(page, target) {
   return download;
 }
 
+test('在手机目录搜索工具，按文件类型多选并预选目标', async t => {
+  const page = await openConverter(t, { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+  await page.tap('#tools-toggle');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await page.fill('#tool-search', '不存在的工具');
+  assert.ok(await page.isVisible('#tool-empty'));
+  await page.fill('#tool-search', 'PDF 合并');
+  assert.equal(await page.locator('#tool-list button:visible').count(), 1);
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.tap('#tool-list button:visible')]);
+  assert.equal(picker.isMultiple(), true);
+  assert.equal(await picker.element().getAttribute('accept'), '.pdf');
+  await picker.setFiles([textFile('a.pdf', 'a'), textFile('b.pdf', 'b')]);
+  assert.equal(await page.inputValue('#target-format'), 'pdf');
+  assert.equal(await page.inputValue('#batch-mode'), 'merge');
+  await page.tap('#remove-file');
+  await page.fill('#tool-search', '立体字');
+  await page.tap('#tool-list button:visible');
+  assert.equal(await page.inputValue('#target-format'), 'text3d');
+  assert.ok(await page.isVisible('#letter-text'));
+});
+
+test('目录匹配快捷操作和输入格式，键盘可直接选中或退出', async t => {
+  const page = await openConverter(t);
+  await page.click('#tools-toggle');
+  const missing = await page.evaluate(() => {
+    const missing = [];
+    const several = new Set(['join', 'gallery', 'spinpage', 'pdfdiff', 'collage', 'stack']);
+    for (const button of document.querySelectorAll('#tool-list button')) {
+      const { target, accept } = button.dataset;
+      if (target === 'text3d') continue;
+      for (const ext of accept.split(',')) {
+        const count = several.has(target) || (['album', 'book'].includes(target) && ext !== '.pdf') ? 2 : 1;
+        if (count > 1 && !button.hasAttribute('data-many')) missing.push(target + ' 多选');
+        appendFiles(Array.from({ length: count }, (_, i) => new File([], i + ext)), target);
+        if (targetFormat.value !== target) missing.push(ext + ' ' + target);
+        resetSelection();
+      }
+    }
+    return missing;
+  });
+  assert.deepEqual(missing, []);
+  await page.fill('#tool-search', 'mp3 字幕');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.press('#tool-search', 'Enter')]);
+  assert.equal(picker.isMultiple(), false);
+  assert.match(await picker.element().getAttribute('accept'), /mp3/);
+  await picker.setFiles([]);
+  await page.fill('#tool-search', '');
+  await page.press('#tool-search', 'Escape');
+  assert.ok(await page.isHidden('#tool-directory'));
+  assert.ok(await page.isVisible('.format-cloud'));
+});
+
 test('单个与批量结果可连续处理，移除后不再保留上次结果', async t => {
   const page = await openConverter(t);
   await page.setInputFiles('#file-input', textFile('笔记.txt', '笔记内容'));
