@@ -20,6 +20,14 @@ const studioPanel = (() => {
   const time = document.getElementById('studio-time');
   const hint = document.getElementById('studio-hint');
   const device = document.getElementById('device-type');
+  const soundtrack = document.getElementById('movie-audio');
+  const subtitle = document.getElementById('movie-srt');
+  let cues = [];
+  let selection;
+  subtitle.addEventListener('change', () => {
+    clear();
+    hideStatus();
+  });
   device.addEventListener('change', () => {
     clear();
     hideStatus();
@@ -44,8 +52,23 @@ const studioPanel = (() => {
   function redraw() {
     if (!scene) return;
     const t = seek.valueAsNumber;
-    scene.draw(ctx, scene.duration ? t / scene.duration : 0);
+    drawFrame(scene.duration ? t / scene.duration : 0);
     time.textContent = t.toFixed(1) + ' / ' + (scene.duration || 0) + ' 秒';
+  }
+  function drawFrame(t) {
+    scene.draw(ctx, t);
+    const seconds = t * scene.duration;
+    const cue = cues.find(item => seconds >= item.start && seconds < item.end);
+    if (!cue) return;
+    ctx.save();
+    ctx.font = 'bold 36px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    const width = Math.min(1130, ctx.measureText(cue.text).width);
+    ctx.fillStyle = 'rgba(0,0,0,.72)';
+    ctx.fillRect(640 - width / 2 - 18, 620, width + 36, 61);
+    ctx.fillStyle = 'white';
+    ctx.fillText(cue.text, 640, 664, 1130);
+    ctx.restore();
   }
   seek.addEventListener('input', () => {
     pause();
@@ -81,6 +104,7 @@ const studioPanel = (() => {
       if (!scene) {
         try {
           const tool = studioTargets[target];
+          cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
           if (tool.model) {
             scene = await createModelScene(files[0], target, { device: device.value });
             scene.duration = tool.movie ? 6 : 0;
@@ -105,9 +129,10 @@ const studioPanel = (() => {
       if (previewOnly) return;
       let blob;
       try {
-        blob = scene.duration
-          ? await exportAnimation(canvas, scene.duration, t => scene.draw(ctx, t), signal, showProgress)
-          : await imageCanvasBlob(canvas, 'image/png');
+        if (!scene.duration) blob = await imageCanvasBlob(canvas, 'image/png');
+        else if (soundtrack.files[0]) {
+          blob = await recordSoundtrack(canvas, scene.duration, drawFrame, soundtrack.files[0], signal, showProgress);
+        } else blob = await exportAnimation(canvas, scene.duration, drawFrame, signal, showProgress);
       } finally {
         redraw();
       }
@@ -124,11 +149,35 @@ const studioPanel = (() => {
     run, clear,
     update(target, busy) {
       const tool = studioTargets[target];
+      if (selection !== currentFiles[0]) {
+        selection = currentFiles[0];
+        soundtrack.value = subtitle.value = '';
+      }
+      document.getElementById('movie-extras').hidden = !tool?.movie;
       panel.hidden = !tool;
       panel.disabled = busy;
       canvas.inert = busy;
       document.getElementById('device-field').hidden = target !== 'device';
-      if (tool) hint.textContent = tool.hint + (tool.movie ? ' 导出无声 MP4 或 WebM，请保持页面在前台。' : '');
+      if (tool) hint.textContent = tool.hint + (tool.movie ? ' 导出 MP4 或 WebM，请保持页面在前台。' : '');
     }
   };
 })();
+
+async function readStudioCues(file) {
+  if (file.size > 2 * 1024 * 1024) throw new Error('字幕文件超过 2 MB，请先截取需要的段落');
+  const stamp = value => {
+    const m = value.match(/^(\d+):(\d\d):(\d\d)[,.](\d{3})$/);
+    if (!m || +m[2] > 59 || +m[3] > 59) throw new Error('SRT 时间格式有误');
+    return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;
+  };
+  return (await file.text()).trim().replaceAll('\r', '').split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n');
+    if (/^\d+$/.test(lines[0])) lines.shift();
+    const [from, to] = lines.shift().split(/\s*-->\s*/);
+    const text = lines.join(' ').trim();
+    if (!to || !text) throw new Error('请使用含时间码和正文的 SRT 字幕文件');
+    const start = stamp(from), end = stamp(to);
+    if (!(end > start)) throw new Error('字幕结束时间应晚于开始时间');
+    return { start, end, text };
+  });
+}

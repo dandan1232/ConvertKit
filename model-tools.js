@@ -27,11 +27,7 @@ async function createModelScene(file, target, options = {}) {
     if (!Number.isFinite(span) || span <= 0) throw new Error('模型没有可显示的内容');
     model.position.sub(box.getCenter(new three.Vector3()));
     pivot.scale.setScalar(6 / span);
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
-    if (!context) throw new Error('浏览器无法启用 3D 渲染，请开启硬件加速后重试');
-    renderer = new three.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-    renderer.setSize(1280, 720, false);
+    renderer = createModelRenderer(three);
     addModelLights(three, scene);
     const camera = new three.PerspectiveCamera(30, 1280 / 720, 0.05, 100);
     const laptop = target === 'device' && options.device === 'laptop';
@@ -42,7 +38,7 @@ async function createModelScene(file, target, options = {}) {
       : laptop ? 11.8 : logo ? 14.7 : 14;
 
     function draw(ctx, t = 0) {
-      if (context.isContextLost()) throw new Error('3D 渲染中断，请重新生成');
+      if (renderer.getContext().isContextLost()) throw new Error('3D 渲染中断，请重新生成');
       const spin = logo || target === 'spin' ? t * Math.PI * 2 : 0;
       pivot.rotation.set(rotation.pitch, rotation.yaw + spin, !isModel && !laptop ? -0.08 : 0);
       camera.position.z = distance;
@@ -52,7 +48,7 @@ async function createModelScene(file, target, options = {}) {
       ctx.save();
       ctx.scale(ctx.canvas.width / 1280, ctx.canvas.height / 720);
       drawModelBackdrop(ctx, laptop ? 395 : isModel ? 260 : logo ? 240 : 160);
-      ctx.drawImage(canvas, 0, 0);
+      ctx.drawImage(renderer.domElement, 0, 0);
       ctx.restore();
     }
 
@@ -68,6 +64,15 @@ async function createModelScene(file, target, options = {}) {
     dispose();
     throw error;
   }
+}
+
+function createModelRenderer(three) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+  if (!context) throw new Error('浏览器无法启用 3D 渲染，请开启硬件加速后重试');
+  const renderer = new three.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  renderer.setSize(1280, 720, false);
+  return renderer;
 }
 
 async function loadModelModule(path) {
@@ -238,7 +243,8 @@ async function readModelImage(file) {
 }
 
 async function buildImageModel(three, file, target, device) {
-  const image = await readModelImage(file);
+  const video = file instanceof HTMLVideoElement;
+  const image = video ? file : await readModelImage(file);
   const group = new three.Group();
   const metal = new three.MeshStandardMaterial({ color: 0xa4b2c4, metalness: 0.75, roughness: 0.26 });
   const glass = new three.MeshStandardMaterial({ color: 0x10131a, metalness: 0.2, roughness: 0.23 });
@@ -269,6 +275,28 @@ async function buildImageModel(three, file, target, device) {
   }
 
   function picture(w, h, radius, z, margin = 0) {
+    let map;
+    if (video) {
+      const aspect = image.videoWidth / image.videoHeight;
+      w = Math.min(w, h * aspect);
+      h = Math.min(h, w / aspect);
+      map = new three.VideoTexture(image);
+      map.needsUpdate = true;
+    } else {
+      map = createPictureMap(w, h, margin);
+    }
+    map.colorSpace = three.SRGBColorSpace;
+    map.anisotropy = 4;
+    map.repeat.set(1 / w, 1 / h);
+    map.offset.set(0.5, 0.5);
+    const mesh = new three.Mesh(new three.ShapeGeometry(outline(w, h, radius)), new three.MeshBasicMaterial({ map }));
+    mesh.name = 'display';
+    mesh.position.z = z;
+    group.add(mesh);
+    return mesh;
+  }
+
+  function createPictureMap(w, h, margin) {
     const canvas = document.createElement('canvas');
     const scale = 1800 / Math.max(w, h);
     canvas.width = Math.round(w * scale);
@@ -280,15 +308,7 @@ async function buildImageModel(three, file, target, device) {
     const width = image.width * fit;
     const height = image.height * fit;
     ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-    const map = new three.CanvasTexture(canvas);
-    map.colorSpace = three.SRGBColorSpace;
-    map.anisotropy = 4;
-    map.repeat.set(1 / w, 1 / h);
-    map.offset.set(0.5, 0.5);
-    const mesh = new three.Mesh(new three.ShapeGeometry(outline(w, h, radius)), new three.MeshBasicMaterial({ map }));
-    mesh.position.z = z;
-    group.add(mesh);
-    return mesh;
+    return new three.CanvasTexture(canvas);
   }
 
   try {
@@ -337,7 +357,7 @@ async function buildImageModel(three, file, target, device) {
     disposeModel(group);
     throw error;
   } finally {
-    image.close();
+    if (!video) image.close();
   }
 }
 

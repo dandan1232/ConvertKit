@@ -27,6 +27,7 @@ const videoPanel = (() => {
       if (panel.hidden) return;
       if (!url) {
         url = URL.createObjectURL(file);
+        preview.preload = 'auto';
         preview.src = url;
       }
       panel.disabled = busy;
@@ -34,6 +35,11 @@ const videoPanel = (() => {
       markEnd.hidden = document.getElementById('end-field').hidden = target === 'frame';
       addPage.hidden = document.getElementById('times-field').hidden = target !== 'pdf';
       document.getElementById('video-hint').textContent = ({
+        promo: '录屏将放进 3D 设备，自动推近和拉远。保留原声，添加的背景音乐循环播放。请保持前台。',
+        reverse: '倒放最多 8 秒，不含声音，长边最多 640 像素。',
+        music: '保留原声并混入循环配乐。请保持页面在前台。',
+        trimquiet: '按音量剪去约半秒以上的静音停顿。源文件限 10 分钟、128 MB。请检查成片。',
+        zoom: '根据画面变化放大局部，不读取鼠标位置。运动较多的视频可能选错区域。',
         frame: '截取起点的画面。默认取视频开头。',
         grid: '在选定片段内均匀截取 9 帧，附上时间标记。',
         pdf: '默认均匀截取 9 帧。指定截图时间后，按列表导出，忽略起止时间。最多 24 页。',

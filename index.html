@@ -31,6 +31,7 @@
           <div class="quick-tools" id="quick-tools">
             <h2>常用工具</h2>
             <div class="format-cloud">
+              <button type="button" class="format-chip chip-pink" data-target="promo" data-accept=".mp4,.webm,.mov,.m4v">录屏转 3D 宣传片</button>
               <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
               <button type="button" class="format-chip chip-mint" data-target="device" data-accept=".jpg,.jpeg,.png,.webp">截图套设备</button>
               <button type="button" class="format-chip chip-pink" data-target="gif" data-accept=".mp4,.webm,.mov,.m4v">视频转 GIF</button>
@@ -160,6 +161,31 @@
             <p id="video-hint" class="batch-hint"></p>
           </fieldset>
 
+          <fieldset class="tool-options" id="edit-options" hidden>
+            <legend>剪辑设置</legend>
+            <div class="option-row" data-tools="promo">
+              <label>设备外观<select id="promo-device"><option value="laptop">笔记本电脑</option><option value="phone">手机</option></select></label>
+              <label>片头与片尾<input type="text" id="promo-title" maxlength="36" placeholder="选填标题"></label>
+            </div>
+            <label data-tools="music promo">背景音乐（宣传片可留空）<input type="file" accept="audio/*" id="edit-music"></label>
+            <label data-tools="speed">播放速度<select id="edit-speed">
+              <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1.25">1.25 倍</option>
+              <option value="1.5">1.5 倍</option><option value="2" selected>2 倍</option><option value="4">4 倍</option>
+            </select></label>
+            <div id="mask-rect" data-tools="blur" class="option-row">
+              <label>左侧位置 (%)<input type="number" value="25" min="0" max="99"></label>
+              <label>顶部位置 (%)<input type="number" value="25" min="0" max="99"></label>
+              <label>区域宽度 (%)<input type="number" value="50" min="1" max="100"></label>
+              <label>区域高度 (%)<input type="number" value="25" min="1" max="100"></label>
+            </div>
+            <p class="batch-hint" data-tools="blur">黄框显示固定打码区域，预览时可修改数值。导出后请核对敏感信息是否遮好。</p>
+            <div data-tools="blur promo">
+              <button type="button" id="edit-preview" class="small-action">预览当前画面</button>
+              <canvas id="edit-canvas" aria-label="编辑预览" width="1280" height="720" hidden></canvas>
+            </div>
+            <p class="batch-hint" data-tools="join">按列表顺序拼接完整片段，视频和声音在片段之间淡出、淡入。输出比例跟随第一段。</p>
+          </fieldset>
+
           <fieldset class="tool-options" id="studio" hidden>
             <legend>效果预览</legend>
             <label id="device-field" hidden>设备外观
@@ -169,6 +195,12 @@
               </select>
             </label>
             <p class="batch-hint" id="studio-hint"></p>
+            <details id="movie-extras">
+              <summary>添加音乐或字幕</summary>
+              <label>背景音乐<input type="file" accept="audio/*" id="movie-audio"></label>
+              <label>字幕文件（UTF-8）<input type="file" accept=".srt" id="movie-srt"></label>
+              <p class="batch-hint">配乐从头播放到视频结束，较短的音轨不循环。字幕会直接画在视频上。</p>
+            </details>
             <button type="button" id="studio-preview">生成预览</button>
             <canvas id="studio-canvas" width="1280" height="720" aria-label="转换效果预览" aria-describedby="studio-hint" hidden></canvas>
             <div id="studio-player" class="tool-actions" hidden>
@@ -222,6 +254,9 @@
   <script src="animation.js"></script>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
   <script src="model-tools.js"></script>
+  <script src="creative-3d.js"></script>
+  <script src="video-edit.js"></script>
+  <script src="editor-panel.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>

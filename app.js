@@ -48,7 +48,8 @@ const libraryLoads = new Map();
 const formatOptions = {
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'stl'] },
-  video: { label: '视频', targets: ['grid', 'frame', 'gif', 'pdf', 'clip', 'silent', 'compress', 'audio'] },
+  video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
+    'music', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
   docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },
@@ -60,6 +61,7 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  ...editLabels,
   ocr: '识别文字 TXT',
   pdflong: '拼成长图 PNG',
   pdfcompress: '压缩 PDF',
@@ -284,9 +286,13 @@ function updateBatchMode() {
     batchMode.value = 'individual';
   }
 
-  if (singleOnly) {
+  if (sameExtension && extensions[0] === 'video' && currentFiles.length > 1) {
+    updateTargetOptions(['join']);
+    targetFormat.value = 'join';
+    batchHint.textContent = '可上下调整 2 至 8 段视频的拼接顺序。需要编辑单段时请移除其余片段。';
+  } else if (singleOnly) {
     updateTargetOptions(currentFiles.length === 1 ? firstTargets : [], '截图讲义 PDF');
-    batchHint.textContent = '视频、表格或 GLB 模型请一次处理一个，请移除多余的文件。';
+    batchHint.textContent = '视频请单独选择或仅与视频拼接。表格、GLB 模型请一次处理一个。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
     const creative = currentFiles.length === 1 ? ['cover', 'device', 'logo', 'stl', 'ocr'] : ['book', 'album'];
@@ -321,7 +327,7 @@ function updateBatchMode() {
 
 function renderBatchFileList() {
   batchFileList.replaceChildren();
-  const canReorder = currentFiles.length > 1 && (batchMode.value === 'merge' || isImageSelection());
+  const canReorder = currentFiles.length > 1 && (batchMode.value === 'merge' || isImageSelection() || targetFormat.value === 'join');
   currentFiles.forEach((file, index) => {
     const item = document.createElement('li');
     const name = document.createElement('span');
@@ -489,6 +495,7 @@ function updateConvertButton() {
   updateToolFields('office-options', target);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
+  editorPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   studioPanel.update(target, isConverting);
   const stlHint = document.getElementById('stl-hint');
   stlHint.hidden = target !== 'stl';
@@ -569,9 +576,11 @@ convertButton.addEventListener('click', async () => {
     return;
   }
   if (sourceExt === 'video') {
-    if (!videoPanel.validate()) return;
+    if (targetExt !== 'join' && !videoPanel.validate()) return;
     await runConversion('正在读取视频...', async signal => {
-      const output = await convertVideo(files[0], targetExt, videoPanel.options(signal), showProgress);
+      const output = editLabels[targetExt]
+        ? await editorPanel.convert(files, targetExt, signal)
+        : await convertVideo(files[0], targetExt, videoPanel.options(signal), showProgress);
       signal.throwIfAborted();
       downloadFile(output.blob, output.filename);
       showStatus('✅ 已下载 ' + output.filename + '（' + formatFileSize(output.blob.size) + '）', 'success');

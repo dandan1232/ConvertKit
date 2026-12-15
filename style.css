@@ -302,7 +302,9 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .tool-options details { font-size: 0.82rem; }
 .tool-options summary { color: var(--blue-dark); cursor: pointer; font-weight: 750; }
 .tool-options details > :not(summary) { margin-top: 10px; }
-.tool-options input[type="file"] { padding: 8px; }
+.tool-options input[type="file"]:not([type="range"]) { padding: 7px; font-size: 0.84rem; }
+.tool-options select { min-width: 0; }
+#edit-canvas { width: 100%; display: block; max-height: 420px; object-fit: contain; border-radius: 8px; }
 #continue-result { width: 100%; margin-top: 12px; }
 #studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }
 #studio-canvas[data-target="cover"] {
