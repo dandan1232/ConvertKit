@@ -46,11 +46,11 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
-  sound: { label: '音频', targets: ['spectrum'] },
+  sound: { label: '音频', targets: ['spectrum', 'subtitles'] },
   xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
-    'music', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
+    'music', 'subtitles', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
   docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },
@@ -63,6 +63,7 @@ const formatOptions = {
 
 const targetLabels = {
   ...editLabels,
+  subtitles: '语音识别为 SRT 字幕',
   certificates: '批量生成证书 PDF',
   scan: '纸张纠偏扫描 PNG',
   cleanmeta: '清除图片拍摄信息',
@@ -311,7 +312,7 @@ function updateBatchMode() {
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
     const creative = currentFiles.length === 1
-      ? ['cover', 'device', 'logo', 'packaging', 'terrain', 'stl', 'ocr', 'scan', 'cleanmeta']
+      ? ['cover', 'device', 'logo', 'packaging', 'depth', 'terrain', 'stl', 'ocr', 'scan', 'cleanmeta']
       : ['book', 'album', 'gallery', 'spinpage'];
     updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
@@ -516,9 +517,11 @@ function updateConvertButton() {
   const target = targetFormat.value;
   updateToolFields('office-options', target);
   updateToolFields('exhibit-options', target);
+  updateToolFields('model-options', target);
   scanPanel.update(target === 'scan' ? currentFiles[0] : null);
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
-  videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
+  const previewMedia = source === 'video' || (source === 'sound' && target === 'subtitles');
+  videoPanel.update(previewMedia ? currentFiles[0] : null, target, isConverting, source === 'sound');
   editorPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   studioPanel.update(target, isConverting);
   const stlHint = document.getElementById('stl-hint');
@@ -620,6 +623,18 @@ convertButton.addEventListener('click', async () => {
   }
   if (studioTargets[targetExt]) {
     await studioPanel.run(false);
+    return;
+  }
+  if (targetExt === 'subtitles') {
+    if (!videoPanel.validate()) return;
+    await runConversion('正在准备语音识别...', async signal => {
+      const output = await transcribeFile(files[0], {
+        ...videoPanel.options(signal), language: document.getElementById('speech-language').value
+      }, showProgress);
+      signal.throwIfAborted();
+      downloadFile(output.blob, output.filename);
+      showStatus('已下载 ' + output.filename + '，字幕使用原文件时间，请校对后使用。', 'success');
+    }, true);
     return;
   }
   if (sourceExt === 'video') {

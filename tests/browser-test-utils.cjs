@@ -26,6 +26,7 @@ const projectFiles = new Map([
   ['/video-edit.js', 'video-edit.js'],
   ['/editor-panel.js', 'editor-panel.js'],
   ['/audio-art.js', 'audio-art.js'],
+  ['/local-ai.js', 'local-ai.js'],
   ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);

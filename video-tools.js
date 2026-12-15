@@ -12,7 +12,8 @@ const videoPanel = (() => {
   addPage.onclick = () => { times.value = [times.value.trim(), current()].filter(Boolean).join(', '); };
   let source, url;
   return {
-    update(file, target, busy) {
+    update(file, target, busy, audioOnly = false) {
+      preview.classList.toggle('audio-only', audioOnly);
       if (source !== file) {
         preview.pause();
         if (url) URL.revokeObjectURL(url);
@@ -35,6 +36,7 @@ const videoPanel = (() => {
       markEnd.hidden = document.getElementById('end-field').hidden = target === 'frame';
       addPage.hidden = document.getElementById('times-field').hidden = target !== 'pdf';
       document.getElementById('video-hint').textContent = ({
+        subtitles: '源文件限 10 分钟、128 MB。可指定片段，字幕时间码对应原文件。',
         promo: '录屏将放进 3D 设备，自动推近和拉远。预览播放原声，导出时会混入循环配乐。请保持前台。',
         reverse: '倒放最多 8 秒，不含声音，长边最多 640 像素。',
         music: '保留原声并混入循环配乐。请保持页面在前台。',

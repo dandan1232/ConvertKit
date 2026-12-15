@@ -1,4 +1,5 @@
 const studioTargets = {
+  depth: { label: '照片转景深视频', movie: true, hint: '根据照片估计远近，移动相机生成 6 秒循环视频。' },
   spectrum: { label: '音乐频谱视频', movie: true, hint: '按实际声音绘制动画，保留原曲。音频限 128 MB、10 分钟，可选 SRT 歌词。' },
   packaging: { label: '3D 包装样机 PNG', exhibit: true, hint: '将设计稿放在纸盒或易拉罐上。拖动调整展示角度，滚轮缩放。' },
   text3d: { label: '3D 立体字 PNG', exhibit: true, hint: '可直接输入文字，也可使用 TXT 第一行的前 20 个字。拖动调整角度。' },
@@ -136,7 +137,9 @@ const studioPanel = (() => {
         try {
           const tool = studioTargets[target];
           cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
-          if (target === 'spectrum') {
+          if (target === 'depth') {
+            scene = await createDepthScene(files[0], signal, showProgress);
+          } else if (target === 'spectrum') {
             scene = await createAudioArt(files[0], {
               cover: document.getElementById('song-cover').files[0],
               title: document.getElementById('song-title').value

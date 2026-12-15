@@ -314,6 +314,7 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 #scan-surface button:focus-visible { outline: 3px solid var(--orange); }
 #edit-canvas { width: 100%; display: block; max-height: 420px; object-fit: contain; border-radius: 8px; }
 #continue-result { width: 100%; margin-top: 12px; }
+#video-preview.audio-only { height: 54px; min-height: 0; }
 #studio-canvas { display: block; width: 100%; border-radius: 8px; background: var(--surface); }
 #studio-canvas[data-target="cover"] {
   max-width: 285px; justify-self: center;
