@@ -279,6 +279,14 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
   border: 1.5px solid var(--line); border-radius: 9px; font: inherit; font-size: 1rem;
 }
 .tool-options input:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+#video-preview { display: block; width: 100%; max-height: 280px; background: var(--ink); border-radius: 8px; }
+.tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tool-actions button, #cancel-conversion {
+  min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 750;
+  color: var(--blue-dark); border: 1.5px solid currentColor; background: var(--surface); cursor: pointer;
+}
+.tool-actions button:hover { background: var(--blue-soft); }
+#cancel-conversion { display: block; margin: 10px auto 0; color: var(--error); }
 #target-format { min-width: 0; font-size: 0.94rem; }
 #page-range:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 .format-badge { display: flex; align-items: center; }

@@ -33,6 +33,9 @@ const convertButtonLabel = document.getElementById('convert-button-label');
 const imageOptions = document.getElementById('image-options');
 const imageTargets = ['jpg', 'png', 'webp', 'splitpdf', 'ico'];
 const combinedImages = ['pdf', 'stack', 'collage'];
+const cancelButton = document.getElementById('cancel-conversion');
+let conversionController;
+cancelButton.addEventListener('click', () => conversionController?.abort());
 
 let currentFiles = [];
 let isConverting = false;
@@ -41,6 +44,7 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
+  video: { label: '视频', targets: ['grid', 'frame', 'gif', 'pdf', 'clip', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
   docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },
@@ -52,6 +56,13 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  grid: '九宫格 JPG',
+  frame: '截取一帧 PNG',
+  gif: '短动图 GIF',
+  clip: '裁剪视频',
+  silent: '去除声音',
+  compress: '压缩视频',
+  audio: '提取音频 WAV',
   jpg: 'JPG · 压缩 / 调整',
   png: 'PNG · 调整尺寸',
   webp: 'WebP · 压缩 / 调整',
@@ -108,6 +119,7 @@ function getFileExtension(filename) {
 }
 
 function normalizeSourceExtension(extension) {
+  if (['mp4', 'mov', 'webm', 'm4v'].includes(extension)) return 'video';
   if (extension === 'markdown') return 'md';
   if (extension === 'htm') return 'html';
   if (['jpeg', 'png', 'webp'].includes(extension)) return 'jpg';
@@ -226,13 +238,17 @@ function updateBatchMode() {
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
   const imagesOnly = sameExtension && extensions[0] === 'jpg';
   const hasWordFiles = extensions.includes('docx');
-  batchModeField.hidden = imagesOnly;
+  const singleOnly = extensions.includes('video');
+  batchModeField.hidden = imagesOnly || singleOnly;
   mergeModeOption.disabled = hasWordFiles;
   if (currentFiles.length > 1 && hasWordFiles && batchMode.value === 'merge') {
     batchMode.value = 'individual';
   }
 
-  if (imagesOnly) {
+  if (singleOnly) {
+    updateTargetOptions(currentFiles.length === 1 ? firstTargets : [], '截图讲义 PDF');
+    batchHint.textContent = '视频请一次处理一个，请移除多余的文件。';
+  } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
     updateTargetOptions([...combined, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成与拼图生成一个文件，其余逐张转换后打包为 ZIP。';
@@ -403,6 +419,8 @@ batchMode.addEventListener('change', () => {
 // 更新转换按钮状态
 function updateConvertButton() {
   const target = targetFormat.value;
+  const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
+  videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   const sized = ['jpg', 'webp'].includes(target);
   imageOptions.hidden = !isImageSelection() || !['jpg', 'png', 'webp', 'stack', 'collage', 'splitpdf'].includes(target);
   imageOptions.disabled = isConverting;
@@ -415,13 +433,13 @@ function updateConvertButton() {
   })[target] || (sized ? '超出目标大小时先调整画质，必要时缩小尺寸。' : '等比缩小，保留透明背景。');
   const pdfOutput = targetFormat.value === 'pdf';
   const imageOutput = pdfOutput && isImageSelection();
-  const extracting = pdfOutput && !imageOutput && currentFiles.length === 1;
+  const extracting = pdfOutput && source === 'pdf';
   const pageImages = targetFormat.value === 'pages';
   pageRangeField.hidden = !extracting && !pageImages;
   pageRangeInput.disabled = isConverting || pageRangeField.hidden;
   pageRangeInput.placeholder = pageImages ? '留空导出全部页面，多页打包为 ZIP' : '';
   convertButtonLabel.textContent = imageOutput ? '生成 PDF'
-    : pdfOutput ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
+    : pdfOutput && source !== 'video' ? (extracting ? '提取页面' : '合并 PDF') : '开始转换';
   convertButton.disabled = isConverting || !currentFiles.length || !targetFormat.value
     || (extracting && !pageRangeInput.value.trim());
 }
@@ -447,6 +465,16 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
+  if (sourceExt === 'video') {
+    if (!videoPanel.validate()) return;
+    await runConversion('正在读取视频...', async signal => {
+      const output = await convertVideo(files[0], targetExt, videoPanel.options(signal), showProgress);
+      signal.throwIfAborted();
+      downloadFile(output.blob, output.filename);
+      showStatus('✅ 已下载 ' + output.filename + '（' + formatFileSize(output.blob.size) + '）', 'success');
+    }, true);
+    return;
+  }
   if (!imageOptions.hidden && [...imageOptions.querySelectorAll('input')].some(input => !input.reportValidity())) return;
   const imageOutput = sourceExt === 'jpg' && combinedImages.includes(targetExt);
   const isMerge = sourceExt !== 'jpg' && files.length > 1 && batchMode.value === 'merge';
@@ -505,16 +533,24 @@ convertButton.addEventListener('click', async () => {
   if (isBatch && currentBatch && document.activeElement === document.body) batchResultsHeading.focus();
 });
 
-async function runConversion(message, operation) {
+async function runConversion(message, operation, canCancel = false) {
+  conversionController = new AbortController();
+  cancelButton.hidden = !canCancel;
   setConversionInProgress(true);
   showProgress(message);
 
   try {
-    await operation();
+    await operation(conversionController.signal);
   } catch (error) {
+    if (conversionController.signal.aborted) {
+      showStatus('已取消转换', 'info');
+      return;
+    }
     showStatus(`❌ 转换失败: ${error.message}`, 'error');
     console.error('转换错误:', error);
   } finally {
+    conversionController = null;
+    cancelButton.hidden = true;
     hideProgress();
     setConversionInProgress(false);
   }

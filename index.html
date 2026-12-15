@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="无需上传文件，在浏览器中处理 PDF、图片、Word、Markdown、HTML 和 TXT。">
+  <meta name="description" content="无需上传文件，在浏览器中处理 PDF、图片、视频、Word、Markdown、HTML 和 TXT。">
   <title>ConvertKit - 轻快的本地文件转换工具</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -33,6 +33,7 @@
             <span class="format-chip chip-html">HTML</span><span class="format-chip chip-word">WORD</span>
             <span class="format-chip chip-epub">EPUB</span><span class="format-chip chip-txt">TXT</span>
             <span class="format-chip chip-image">JPG / PNG / WebP</span>
+            <span class="format-chip chip-word">视频</span>
           </div>
         </div>
 
@@ -42,7 +43,7 @@
             <span class="local-badge">仅本地读取</span>
           </div>
 
-          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp" multiple hidden>
+          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.m4v" multiple hidden>
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -113,6 +114,22 @@
             <p class="batch-hint" id="image-hint"></p>
           </fieldset>
 
+          <fieldset class="tool-options" id="video-options" hidden>
+            <legend>视频片段</legend>
+            <video controls playsinline preload="metadata" id="video-preview" aria-label="原视频预览"></video>
+            <div class="option-row">
+              <label>起点（秒）<input id="clip-start" type="number" min="0" step="any" placeholder="0"></label>
+              <label id="end-field">终点（秒）<input id="clip-end" type="number" min="0" step="any" placeholder="视频结尾"></label>
+            </div>
+            <div class="tool-actions">
+              <button type="button" id="mark-start">当前画面设为起点</button>
+              <button type="button" id="mark-end">设为终点</button>
+              <button type="button" id="mark-page">加入讲义</button>
+            </div>
+            <label id="times-field">讲义截图时间（秒）<input type="text" id="clip-times" placeholder="如 1, 3.5, 12"></label>
+            <p id="video-hint" class="batch-hint"></p>
+          </fieldset>
+
           <button class="convert-button" id="convert-button" type="button" disabled>
             <span id="convert-button-label">开始转换</span>
             <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path><path d="m14 7 5 5-5 5"></path></svg>
@@ -121,6 +138,7 @@
           <div class="progress-container" id="progress-container" role="status" aria-live="polite" hidden>
             <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
             <p class="progress-text" id="progress-text">正在转换...</p>
+            <button type="button" id="cancel-conversion" hidden>取消转换</button>
           </div>
           <div class="status-message" id="status-message" role="status" aria-live="polite" hidden></div>
           <section class="batch-results" id="batch-results" aria-labelledby="batch-results-heading" hidden>
@@ -148,6 +166,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="pdf-tools.js"></script>
   <script src="image-tools.js"></script>
+  <script src="video-tools.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>
 </body>

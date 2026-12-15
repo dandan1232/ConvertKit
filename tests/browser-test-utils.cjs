@@ -11,6 +11,7 @@ const projectFiles = new Map([
   ['/app.js', 'app.js'],
   ['/pdf-tools.js', 'pdf-tools.js'],
   ['/image-tools.js', 'image-tools.js'],
+  ['/video-tools.js', 'video-tools.js'],
   ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);

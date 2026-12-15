@@ -7,7 +7,7 @@
     "start": "npm run dev",
     "dev": "npx http-server -p 8080 -o",
     "serve": "npx http-server -p 8080",
-    "test": "node --test --test-concurrency=1 tests/convertkit.test.cjs tests/pdf-tools.test.cjs tests/batch-results.test.cjs tests/word-tools.test.cjs tests/pdf-images.test.cjs tests/image-tools.test.cjs"
+    "test": "node --test --test-concurrency=1 tests/convertkit.test.cjs tests/pdf-tools.test.cjs tests/batch-results.test.cjs tests/word-tools.test.cjs tests/pdf-images.test.cjs tests/image-tools.test.cjs tests/video-tools.test.cjs"
   },
   "repository": {
     "type": "git",
