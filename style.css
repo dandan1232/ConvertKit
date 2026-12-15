@@ -294,6 +294,8 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 #studio-seek { flex: 1; min-width: 65px; height: 38px; accent-color: var(--blue); }
 #studio-time { font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 #studio:disabled canvas { pointer-events: none; }
+#studio-canvas:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+#stl-hint { margin: 0 0 18px; color: var(--muted); }
 #cancel-conversion { display: block; margin: 10px auto 0; color: var(--error); }
 #target-format { min-width: 0; font-size: 0.94rem; }
 #page-range:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }

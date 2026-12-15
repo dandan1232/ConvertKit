@@ -1,4 +1,8 @@
 const studioTargets = {
+  device: { label: '3D 设备图 PNG', model: true, hint: '将截图等比放入设备屏幕。竖图适合手机，横图适合电脑。' },
+  logo: { label: 'Logo 旋转视频', model: true, movie: true, hint: '将图片做成旋转的双面徽章。建议使用透明背景的 PNG。' },
+  modelpng: { label: '模型预览 / PNG', model: true, hint: '拖动旋转，滚轮缩放，按 Home 复位。导出当前视角。' },
+  spin: { label: '360° 旋转视频', model: true, movie: true, hint: '拖动旋转，滚轮缩放。按选定角度旋转一周。' },
   cover: { label: '3D 书封 PNG', hint: '用单张图片或指定一页生成立体书，保留透明背景和阴影。' },
   book: { label: '3D 翻书视频', movie: true, hint: '选择 2 至 13 张图或页面。第一张用作封面，内页依次翻开。' },
   album: { label: '电子相册视频', movie: true, hint: '选择 2 至 24 张图或页面。每张 2 秒，自动淡入淡出。' }
@@ -15,6 +19,11 @@ const studioPanel = (() => {
   const seek = document.getElementById('studio-seek');
   const time = document.getElementById('studio-time');
   const hint = document.getElementById('studio-hint');
+  const device = document.getElementById('device-type');
+  device.addEventListener('change', () => {
+    clear();
+    hideStatus();
+  });
   let scene;
   let request;
 
@@ -71,7 +80,13 @@ const studioPanel = (() => {
     await runConversion('正在准备画面...', async signal => {
       if (!scene) {
         try {
-          scene = await createPhotoScene(files, target, pageRangeInput.value, signal);
+          const tool = studioTargets[target];
+          if (tool.model) {
+            scene = await createModelScene(files[0], target, { device: device.value });
+            scene.duration = tool.movie ? 6 : 0;
+          } else {
+            scene = await createPhotoScene(files, target, pageRangeInput.value, signal);
+          }
           signal.throwIfAborted();
           canvas.height = target === 'cover' ? 1440 : 720;
           canvas.dataset.target = target;
@@ -80,6 +95,7 @@ const studioPanel = (() => {
           player.hidden = !scene.duration;
           seek.max = scene.duration || 1;
           seek.value = 0;
+          scene.bind?.(canvas, redraw);
           redraw();
         } catch (error) {
           clear();
@@ -110,6 +126,8 @@ const studioPanel = (() => {
       const tool = studioTargets[target];
       panel.hidden = !tool;
       panel.disabled = busy;
+      canvas.inert = busy;
+      document.getElementById('device-field').hidden = target !== 'device';
       if (tool) hint.textContent = tool.hint + (tool.movie ? ' 导出无声 MP4 或 WebM，请保持页面在前台。' : '');
     }
   };

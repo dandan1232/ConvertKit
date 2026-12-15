@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="无需上传文件，在浏览器中处理 PDF、图片、视频、Word、Markdown、HTML 和 TXT。">
+  <meta name="description" content="在浏览器本地转换文档、图片、视频和 GLB 模型，生成 3D 书封、翻书视频和设备展示图。">
   <title>ConvertKit - 轻快的本地文件转换工具</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -34,6 +34,7 @@
             <span class="format-chip chip-epub">EPUB</span><span class="format-chip chip-txt">TXT</span>
             <span class="format-chip chip-image">JPG / PNG / WebP</span>
             <span class="format-chip chip-word">视频</span>
+            <span class="format-chip chip-md">3D / GLB</span>
           </div>
         </div>
 
@@ -43,7 +44,7 @@
             <span class="local-badge">仅本地读取</span>
           </div>
 
-          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.m4v" multiple hidden>
+          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.m4v,.glb" multiple hidden>
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -132,9 +133,15 @@
 
           <fieldset class="tool-options" id="studio" hidden>
             <legend>效果预览</legend>
+            <label id="device-field" hidden>设备外观
+              <select id="device-type">
+                <option value="phone">手机</option>
+                <option value="laptop">笔记本电脑</option>
+              </select>
+            </label>
             <p class="batch-hint" id="studio-hint"></p>
             <button type="button" id="studio-preview">生成预览</button>
-            <canvas id="studio-canvas" width="1280" height="720" aria-label="转换效果预览" hidden></canvas>
+            <canvas id="studio-canvas" width="1280" height="720" aria-label="转换效果预览" aria-describedby="studio-hint" hidden></canvas>
             <div id="studio-player" class="tool-actions" hidden>
               <button id="studio-play" type="button">播放</button>
               <input id="studio-seek" type="range" min="0" value="0" step="0.01" aria-label="预览时间（秒）">
@@ -142,6 +149,7 @@
             </div>
           </fieldset>
 
+          <p class="batch-hint" id="stl-hint" hidden></p>
           <button class="convert-button" id="convert-button" type="button" disabled>
             <span id="convert-button-label">开始转换</span>
             <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path><path d="m14 7 5 5-5 5"></path></svg>
@@ -181,6 +189,8 @@
   <script src="video-tools.js"></script>
   <script src="book-tools.js"></script>
   <script src="animation.js"></script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+  <script src="model-tools.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>

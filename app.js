@@ -44,6 +44,7 @@ let draggedFileIndex = null;
 const libraryLoads = new Map();
 
 const formatOptions = {
+  glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'stl'] },
   video: { label: '视频', targets: ['grid', 'frame', 'gif', 'pdf', 'clip', 'silent', 'compress', 'audio'] },
   pdf: { label: 'PDF', targets: ['docx'] },
   jpg: { label: '图片', targets: imageTargets },
@@ -56,6 +57,7 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  stl: '导出 STL 模型',
   grid: '九宫格 JPG',
   frame: '截取一帧 PNG',
   gif: '短动图 GIF',
@@ -239,7 +241,7 @@ function updateBatchMode() {
   const pdfOutput = sameExtension && extensions[0] === 'pdf';
   const imagesOnly = sameExtension && extensions[0] === 'jpg';
   const hasWordFiles = extensions.includes('docx');
-  const singleOnly = extensions.includes('video');
+  const singleOnly = extensions.includes('video') || extensions.includes('glb');
   batchModeField.hidden = imagesOnly || singleOnly;
   mergeModeOption.disabled = hasWordFiles;
   if (currentFiles.length > 1 && hasWordFiles && batchMode.value === 'merge') {
@@ -248,10 +250,10 @@ function updateBatchMode() {
 
   if (singleOnly) {
     updateTargetOptions(currentFiles.length === 1 ? firstTargets : [], '截图讲义 PDF');
-    batchHint.textContent = '视频请一次处理一个，请移除多余的文件。';
+    batchHint.textContent = '视频或 GLB 模型请一次处理一个，请移除多余的文件。';
   } else if (imagesOnly) {
     const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
-    const creative = currentFiles.length === 1 ? ['cover'] : ['book', 'album'];
+    const creative = currentFiles.length === 1 ? ['cover', 'device', 'logo', 'stl'] : ['book', 'album'];
     updateTargetOptions([...combined, ...creative, ...imageTargets], '合成 PDF');
     batchHint.textContent = '可调整顺序。合成、拼图和视频按列表生成一个文件，逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
@@ -431,6 +433,11 @@ function updateConvertButton() {
   const source = currentFiles.length === 1 && normalizeSourceExtension(getFileExtension(currentFiles[0].name));
   videoPanel.update(source === 'video' ? currentFiles[0] : null, target, isConverting);
   studioPanel.update(target, isConverting);
+  const stlHint = document.getElementById('stl-hint');
+  stlHint.hidden = target !== 'stl';
+  if (!stlHint.hidden) stlHint.textContent = source === 'glb'
+    ? '仅导出几何形状。按米转毫米，Z 轴朝上，不包含颜色和贴图。'
+    : '生成浮雕，越亮越高。长边 100 毫米，底厚 1.5 毫米，最高凸起 3 毫米。';
   const sized = ['jpg', 'webp'].includes(target);
   imageOptions.hidden = !isImageSelection() || !['jpg', 'png', 'webp', 'stack', 'collage', 'splitpdf'].includes(target);
   imageOptions.disabled = isConverting;
@@ -477,6 +484,14 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
+  if (targetExt === 'stl') {
+    await runConversion('正在生成 STL 模型...', async () => {
+      const output = await exportStl(files[0]);
+      downloadFile(output, files[0].name.replace(/\.[^.]+$/, '.stl'));
+      showStatus('✅ 已下载 STL 模型', 'success');
+    });
+    return;
+  }
   if (studioTargets[targetExt]) {
     await studioPanel.run(false);
     return;

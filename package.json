@@ -1,13 +1,13 @@
 {
   "name": "convertkit",
   "version": "1.0.0",
-  "description": "在浏览器本地处理 PDF、图片、Word、Markdown、HTML 和 TXT，或导出 EPUB",
+  "description": "在浏览器本地转换文档、图片、视频和 GLB 模型，生成 3D 展示图与短片",
   "main": "app.js",
   "scripts": {
     "start": "npm run dev",
     "dev": "npx http-server -p 8080 -o",
     "serve": "npx http-server -p 8080",
-    "test": "node --test --test-concurrency=1 tests/convertkit.test.cjs tests/pdf-tools.test.cjs tests/batch-results.test.cjs tests/word-tools.test.cjs tests/pdf-images.test.cjs tests/image-tools.test.cjs tests/video-tools.test.cjs tests/studio.test.cjs"
+    "test": "node --test --test-concurrency=1"
   },
   "repository": {
     "type": "git",
@@ -33,7 +33,8 @@
     "mammoth": "1.13.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
-    "playwright-core": "^1.55.0"
+    "playwright-core": "^1.55.0",
+    "three": "0.180.0"
   },
   "dependencies": {
     "jszip": "^3.10.1"

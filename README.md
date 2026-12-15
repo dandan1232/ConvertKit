@@ -17,12 +17,13 @@
 
 | 源格式 | 目标格式 |
 |--------|----------|
-| PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字)，逐页转 PNG |
+| PDF (.pdf) | PDF（合并或提取页面），Word (.docx，提取文字)，逐页转 PNG，3D 书封、翻书视频和电子相册 |
 | Word (.docx) | Markdown, TXT |
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB |
-| 图片 (.jpg/.jpeg/.png/.webp) | JPG、PNG、WebP、ICO、PDF、长图和九宫格 |
+| 图片 (.jpg/.jpeg/.png/.webp) | JPG、PNG、WebP、ICO、PDF、长图、九宫格、立体书、相册、3D 设备图、Logo 旋转视频和浮雕 STL |
+| 3D 模型 (.glb) | 交互预览、截图 PNG、360° 旋转视频、STL |
 | 视频 (.mp4/.webm/.mov/.m4v) | 九宫格 JPG、截图 PNG、讲义 PDF、GIF、WAV、裁剪、静音和压缩 |
 
 PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识别，扫描件的 PDF 合并和提取页面可直接使用。
@@ -33,7 +34,7 @@ PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识�
 
 ### 直接打开
 
-用浏览器打开项目中的 `index.html` 即可开始。首次使用 Word、PDF、EPUB 或批量 ZIP 功能时需联网加载转换库，文件由浏览器本地处理。
+用浏览器打开项目中的 `index.html` 即可开始。部分格式首次使用需联网加载转换库，文件由浏览器本地处理。
 
 ### 通过本地 HTTP 服务运行
 
@@ -75,6 +76,13 @@ Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文�
 
 可以先调整图片顺序或填写 PDF 页码，再点「生成预览」拖动时间轴。也可以直接导出。视频为 1280 × 720 的无声短片，优先生成 MP4，不支持时尝试浏览器实时录制 MP4 或 WebM，请保持页面在前台。
 
+### 3D 展示与模型转换
+
+- 单张截图可生成手机或笔记本电脑展示图。Logo 可生成双面徽章旋转视频。单张图片也可按亮度生成 STL 浮雕，长边 100 毫米、底厚 1.5 毫米、凸起 0 至 3 毫米。
+- 选择资源内嵌、未压缩的 GLB 2.0 模型，生成预览后拖动或用方向键旋转，滚轮或加减键缩放，Home 复位。可导出当前角度的 PNG，或生成 6 秒旋转视频。
+- GLB 导出 STL 时保留几何形状，按米转毫米、转为 Z 轴向上。贴图、材质和动画不导出，不支持实例化网格。打印前请在切片软件中核对尺寸与模型是否闭合。
+- 设备、徽章和 GLB 预览需要 WebGL 2。首次使用模型工具需联网加载 Three.js，外链模型资源不会下载。
+
 ### 视频工具
 
 一次选择一段浏览器可播放的视频。播放到需要的位置，点击「当前画面设为起点」或「设为终点」，也可以直接输入秒数。起止时间留空表示整段。支持的编码由浏览器决定。
@@ -91,6 +99,7 @@ Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文�
 - **PDF-LIB** - 合并 PDF、提取页面和将图片合成 PDF
 - **Mammoth** - 读取 DOCX 中的文字和基础格式
 - **JSZip** - 生成 EPUB 和批量下载的 ZIP 文件
+- **Three.js、Canvas、WebCodecs 和 MediaRecorder** - 生成 3D 画面、图片和视频
 
 ## 测试
 

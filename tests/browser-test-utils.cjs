@@ -15,6 +15,7 @@ const projectFiles = new Map([
   ['/book-tools.js', 'book-tools.js'],
   ['/animation.js', 'animation.js'],
   ['/studio.js', 'studio.js'],
+  ['/model-tools.js', 'model-tools.js'],
   ['/word-tools.js', 'word-tools.js'],
   ['/style.css', 'style.css']
 ]);
