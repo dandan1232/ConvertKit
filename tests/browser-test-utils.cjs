@@ -17,6 +17,7 @@ const projectFiles = new Map([
   ['/video-tools.js', 'video-tools.js'],
   ['/book-tools.js', 'book-tools.js'],
   ['/animation.js', 'animation.js'],
+  ['/ranking.js', 'ranking.js'],
   ['/studio.js', 'studio.js'],
   ['/model-tools.js', 'model-tools.js'],
   ['/creative-3d.js', 'creative-3d.js'],

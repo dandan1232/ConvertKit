@@ -19,7 +19,7 @@
 |--------|----------|
 | PDF (.pdf) | 合并、提取、压缩、对比、转 Word（提取文字）、OCR 识字、逐页 PNG、长图、3D 书封、翻书视频和电子相册 |
 | Word (.docx) | Markdown, TXT，提取图片 ZIP |
-| Excel (.xlsx) | CSV、JSON、批量证书 PDF（第一张工作表） |
+| Excel (.xlsx) | CSV、JSON、批量证书 PDF、动态排行榜视频（第一张工作表） |
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB、3D 立体字 PNG |
@@ -110,6 +110,12 @@ Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文�
 - 识别后可直接把字幕加到原视频或音乐频谱视频，也可以在「把 SRT 字幕加到视频」中换成校对过的 UTF-8 文件。预览跟随原视频进度，导出时保留声音并将字幕画在视频上。
 - 选择一张照片，选「照片转景深视频」，预览 6 秒的循环运镜。通过估计画面远近生成起伏的网格，物体边缘和遮挡处可能变形。需要 WebGL 2。
 - 首次使用会从 jsDelivr 获取 Transformers.js 3.8.1 和 WebAssembly 运行库，从魔搭获取模型，失败后尝试 Hugging Face。Whisper tiny 多语言模型权重约 41 MB，Depth Anything V2 Small 约 27 MB，另需配置和运行库。网络请求用于获取依赖，识别与渲染在浏览器内执行。浏览器缓存可能被清理。
+
+### Excel 动态排行榜
+
+下载 [Excel 示例](examples/ranking.xlsx) 试播，或用自己的 XLSX 文件。选择「动态排行榜视频」，填入标题和单位，选择显示名次和时长。生成预览后可拖动时间轴，也可添加配乐或 SRT 字幕。导出为 1280 × 720 的 MP4 或 WebM。
+
+首表至少需要两个时间点和两个对象，时间按首次出现的顺序播放。推荐使用「月份、甲店、乙店、丙店……」的宽表，每行一个时期。也支持「时间、名称、数值」三列的长表。月份可用文本填写，避免 Excel 将日期存为序列数。
 
 ### 音乐频谱
 

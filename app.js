@@ -47,7 +47,7 @@ const libraryLoads = new Map();
 
 const formatOptions = {
   sound: { label: '音频', targets: ['spectrum', 'subtitles'] },
-  xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates'] },
+  xlsx: { label: 'Excel (XLSX)', targets: ['csv', 'json', 'certificates', 'ranking'] },
   glb: { label: '3D 模型 GLB', targets: ['modelpng', 'spin', 'explode', 'glbcompress', 'stl'] },
   video: { label: '视频', targets: ['promo', 'grid', 'frame', 'gif', 'pdf', 'clip', 'speed', 'reverse',
     'music', 'subtitles', 'captions', 'blur', 'trimquiet', 'zoom', 'silent', 'compress', 'audio'] },
@@ -411,6 +411,8 @@ function resetSelection() {
   document.getElementById('cert-column').value = '';
   document.getElementById('letter-text').value = '';
   document.getElementById('song-title').value = '';
+  document.getElementById('ranking-title').value = '';
+  document.getElementById('ranking-unit').value = '';
 
   uploadZone.hidden = false;
   quickTools.hidden = false;

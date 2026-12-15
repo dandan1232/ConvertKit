@@ -1,4 +1,5 @@
 const studioTargets = {
+  ranking: { label: '动态排行榜视频', movie: true, hint: '至少需要两个时间点和两个对象。建议先拖动进度条核对排名。' },
   depth: { label: '照片转景深视频', movie: true, hint: '根据照片估计远近，移动相机生成 6 秒循环视频。' },
   spectrum: { label: '音乐频谱视频', movie: true, hint: '按实际声音绘制动画，保留原曲。音频限 128 MB、10 分钟，可选 SRT 歌词。' },
   packaging: { label: '3D 包装样机 PNG', exhibit: true, hint: '将设计稿放在纸盒或易拉罐上。拖动调整展示角度，滚轮缩放。' },
@@ -126,7 +127,14 @@ const studioPanel = (() => {
         try {
           const tool = studioTargets[target];
           cues = tool.movie && subtitle.files[0] ? await readStudioCues(subtitle.files[0]) : [];
-          if (target === 'depth') {
+          if (target === 'ranking') {
+            scene = await createRankingScene(files[0], {
+              title: document.getElementById('ranking-title').value.trim(),
+              unit: document.getElementById('ranking-unit').value.trim(),
+              limit: Number(document.getElementById('ranking-limit').value),
+              duration: Number(document.getElementById('ranking-duration').value)
+            }, signal, showProgress);
+          } else if (target === 'depth') {
             scene = await createDepthScene(files[0], signal, showProgress);
           } else if (target === 'spectrum') {
             scene = await createAudioArt(files[0], {

@@ -34,6 +34,7 @@
               <button type="button" id="tools-toggle" aria-expanded="false" aria-controls="tool-directory">查看全部工具</button>
             </div>
             <div class="format-cloud">
+              <button type="button" class="format-chip chip-yellow" data-target="ranking" data-accept=".xlsx">Excel 排行榜</button>
               <button type="button" class="format-chip chip-pink" data-target="promo" data-accept=".mp4,.webm,.mov,.m4v">录屏转 3D 宣传片</button>
               <button type="button" class="format-chip chip-yellow" data-target="book" data-accept=".pdf,.jpg,.jpeg,.png,.webp" data-many>3D 翻书视频</button>
               <button type="button" class="format-chip chip-mint" data-target="text3d">3D 立体字</button>
@@ -217,6 +218,23 @@
 
           <fieldset class="tool-options" id="exhibit-options" hidden>
             <legend>展示设置</legend>
+            <p class="batch-hint" data-tools="ranking">使用首张工作表，按表内时间顺序播放。第一列填月份或年份，后面每列一个对象。也支持「时间、名称、数值」三列。<a href="examples/ranking.xlsx" download="排行榜示例.xlsx">下载 Excel 示例</a></p>
+            <label data-tools="ranking">榜单标题<input id="ranking-title" maxlength="24" placeholder="留空使用文件名"></label>
+            <div class="option-row" data-tools="ranking">
+              <label>数值单位<input id="ranking-unit" maxlength="8" placeholder="如 万元"></label>
+              <label>显示名次
+                <select id="ranking-limit">
+                  <option value="3">前 3 名</option><option value="5">前 5 名</option><option value="6" selected>前 6 名</option>
+                  <option value="8">前 8 名</option><option value="10">前 10 名</option>
+                </select>
+              </label>
+              <label>视频时长
+                <select id="ranking-duration">
+                  <option value="6">6 秒</option><option value="10">10 秒</option><option value="15" selected>15 秒</option>
+                  <option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option>
+                </select>
+              </label>
+            </div>
             <label data-tools="spectrum">曲名<input id="song-title" type="text" maxlength="64" placeholder="留空使用文件名"></label>
             <label data-tools="spectrum">专辑封面（可选）<input id="song-cover" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
             <label data-tools="packaging">包装类型
@@ -310,6 +328,7 @@
   <script src="editor-panel.js"></script>
   <script src="audio-art.js"></script>
   <script src="local-ai.js"></script>
+  <script src="ranking.js"></script>
   <script src="studio.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>

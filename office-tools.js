@@ -292,7 +292,7 @@ function spreadsheetCsvCell(value) {
   return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 
-async function exportSpreadsheet(file, target, update) {
+async function readFirstSheet(file, update) {
   const archive = await loadOfficeArchive(file);
   const workbook = await readOfficeXml(archive, 'xl/workbook.xml');
   const links = await readOfficeXml(archive, 'xl/_rels/workbook.xml.rels');
@@ -326,6 +326,11 @@ async function exportSpreadsheet(file, target, update) {
     if (width * rows.length > 1000000) throw new Error('工作表过大，请拆分为不超过 100 万个单元格的表格');
   }
   if (!rows.length) throw new Error('第一张工作表没有数据');
+  return { rows, width };
+}
+
+async function exportSpreadsheet(file, target, update) {
+  const { rows, width } = await readFirstSheet(file, update);
   if (target === 'csv') {
     const csv = rows.map(row => Array.from({ length: width }, (_, i) => spreadsheetCsvCell(row[i])).join(','));
     return new Blob(['\ufeff', csv.join('\r\n')], { type: 'text/csv;charset=utf-8' });
