@@ -180,8 +180,7 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .upload-hint { color: var(--muted); font-size: 0.84rem; }
 .upload-hint span { color: var(--blue-dark); font-weight: 800; }
 
-.file-info { min-height: 230px; }
-.file-details { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 230px; align-content: center; align-items: center; gap: 12px 16px; padding: 24px; background: var(--mint); border: 2px solid var(--ink); border-radius: 12px; }
+.file-details { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 12px 16px; padding: 24px; background: var(--mint); border: 2px solid var(--ink); border-radius: 12px; }
 .file-icon-wrap { display: grid; width: 52px; height: 52px; place-items: center; color: var(--surface); background: var(--blue); border-radius: 10px; }
 .file-icon { width: 27px; height: 27px; }
 .file-name { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -260,6 +259,27 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .format-badge, select, #page-range { width: 100%; height: 48px; padding: 0 14px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; font-weight: 750; }
 .page-range-field { margin-bottom: 20px; }
 .page-range-field .batch-hint { color: var(--muted); }
+.tool-options {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+}
+.tool-options legend { padding: 0 6px; color: var(--blue-dark); font-weight: 800; font-size: 0.85rem; }
+.tool-options label { display: grid; min-width: 0; gap: 5px; font-size: 0.8rem; font-weight: 750; }
+.option-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px; }
+.tool-options .batch-hint { color: var(--muted); margin: 0; }
+.tool-options input:not([type="range"]) {
+  width: 100%; min-width: 0; height: 44px; padding: 0 10px;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 9px; font: inherit; font-size: 1rem;
+}
+.tool-options input:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+#target-format { min-width: 0; font-size: 0.94rem; }
 #page-range:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 .format-badge { display: flex; align-items: center; }
 select { cursor: pointer; }
@@ -345,7 +365,9 @@ select:disabled { color: var(--muted); background: var(--page); cursor: not-allo
   .converter-card::before { display: none; }
   .card-heading { align-items: flex-start; }
   .local-badge { margin-top: 2px; }
-  .upload-zone, .file-info, .file-details { min-height: 205px; }
+  .upload-zone { min-height: 205px; }
+  .file-details { padding: 14px; gap: 10px; }
+  .file-selection-actions { grid-column: 1 / -1; }
   .format-selector { grid-template-columns: 1fr; gap: 10px; }
   .arrow-icon { width: 100%; height: 24px; }
   .arrow-icon svg { transform: rotate(90deg); }

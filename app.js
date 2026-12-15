@@ -30,6 +30,9 @@ const batchResultsDownload = document.getElementById('batch-results-download');
 const pageRangeField = document.getElementById('page-range-field');
 const pageRangeInput = document.getElementById('page-range');
 const convertButtonLabel = document.getElementById('convert-button-label');
+const imageOptions = document.getElementById('image-options');
+const imageTargets = ['jpg', 'png', 'webp', 'splitpdf', 'ico'];
+const combinedImages = ['pdf', 'stack', 'collage'];
 
 let currentFiles = [];
 let isConverting = false;
@@ -39,7 +42,7 @@ const libraryLoads = new Map();
 
 const formatOptions = {
   pdf: { label: 'PDF', targets: ['docx'] },
-  jpg: { label: '图片（JPG / PNG）', targets: ['pdf'] },
+  jpg: { label: '图片', targets: imageTargets },
   docx: { label: 'Word (DOCX)', targets: ['md', 'txt'] },
   md: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
   markdown: { label: 'Markdown', targets: ['html', 'txt', 'epub'] },
@@ -49,6 +52,13 @@ const formatOptions = {
 };
 
 const targetLabels = {
+  jpg: 'JPG · 压缩 / 调整',
+  png: 'PNG · 调整尺寸',
+  webp: 'WebP · 压缩 / 调整',
+  splitpdf: '长图分页 PDF',
+  ico: '网站图标 ICO',
+  stack: '拼成长图 PNG',
+  collage: '九宫格 PNG',
   pages: '逐页转 PNG',
   html: 'HTML',
   md: 'Markdown',
@@ -100,7 +110,7 @@ function getFileExtension(filename) {
 function normalizeSourceExtension(extension) {
   if (extension === 'markdown') return 'md';
   if (extension === 'htm') return 'html';
-  if (extension === 'jpeg' || extension === 'png') return 'jpg';
+  if (['jpeg', 'png', 'webp'].includes(extension)) return 'jpg';
   return extension;
 }
 
@@ -190,6 +200,7 @@ function renderFileSelection(previousTarget) {
 
   batchControls.hidden = currentFiles.length < 2;
   batchSummary.textContent = currentFiles.length > 1 ? '已选 ' + currentFiles.length + ' 个文件' : '';
+  if (currentFiles.length === 1 && isImageSelection()) sourceFormat.textContent = getFileExtension(file.name).toUpperCase();
   updateBatchMode();
 
   if (previousTarget?.value) {
@@ -222,8 +233,9 @@ function updateBatchMode() {
   }
 
   if (imagesOnly) {
-    updateTargetOptions(['pdf'], '合成 PDF');
-    batchHint.textContent = '每张图片占一页，可拖动或使用上下移动按钮调整顺序。';
+    const combined = currentFiles.length > 1 ? combinedImages : ['pdf'];
+    updateTargetOptions([...combined, ...imageTargets], '合成 PDF');
+    batchHint.textContent = '可调整顺序。合成与拼图生成一个文件，其余逐张转换后打包为 ZIP。';
   } else if (currentFiles.length < 2 || batchMode.value === 'merge') {
     const targets = pdfOutput ? [...firstTargets, 'pdf'] : firstTargets;
     if (pdfOutput && currentFiles.length === 1) targets.push('pages');
@@ -283,6 +295,7 @@ function batchFileButton(action, label, filename, atBoundary = false) {
 
 function moveBatchFile(from, to) {
   if (!currentFiles[from] || !currentFiles[to] || from === to) return;
+  clearBatchResults();
   const [file] = currentFiles.splice(from, 1);
   currentFiles.splice(to, 0, file);
   renderBatchFileList();
@@ -303,6 +316,7 @@ function resetSelection() {
   currentFiles = [];
   fileInput.value = '';
   pageRangeInput.value = '';
+  for (const input of imageOptions.querySelectorAll('input')) input.value = '';
 
   uploadZone.hidden = false;
   fileInfo.hidden = true;
@@ -371,7 +385,12 @@ batchFileList.addEventListener('dragend', () => { draggedFileIndex = null; });
 targetFormat.addEventListener('change', () => {
   if (isConverting) return;
   clearBatchResults();
+  hideStatus();
   updateConvertButton();
+});
+imageOptions.addEventListener('input', () => {
+  clearBatchResults();
+  hideStatus();
 });
 pageRangeInput.addEventListener('input', updateConvertButton);
 batchMode.addEventListener('change', () => {
@@ -383,6 +402,17 @@ batchMode.addEventListener('change', () => {
 
 // 更新转换按钮状态
 function updateConvertButton() {
+  const target = targetFormat.value;
+  const sized = ['jpg', 'webp'].includes(target);
+  imageOptions.hidden = !isImageSelection() || !['jpg', 'png', 'webp', 'stack', 'collage', 'splitpdf'].includes(target);
+  imageOptions.disabled = isConverting;
+  document.getElementById('size-field').hidden = !sized;
+  document.getElementById('image-kb').disabled = !sized;
+  document.getElementById('image-hint').textContent = ({
+    splitpdf: '按 A4 高度分页，可能切到文字。最后一页留白。',
+    stack: '按列表从上到下拼接，自动统一宽度。',
+    collage: '选择 2 至 9 张图片。每张图居中裁成正方形，空位补白。'
+  })[target] || (sized ? '超出目标大小时先调整画质，必要时缩小尺寸。' : '等比缩小，保留透明背景。');
   const pdfOutput = targetFormat.value === 'pdf';
   const imageOutput = pdfOutput && isImageSelection();
   const extracting = pdfOutput && !imageOutput && currentFiles.length === 1;
@@ -417,13 +447,14 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
-  const imageOutput = sourceExt === 'jpg' && targetExt === 'pdf';
-  const isMerge = !imageOutput && files.length > 1 && batchMode.value === 'merge';
+  if (!imageOptions.hidden && [...imageOptions.querySelectorAll('input')].some(input => !input.reportValidity())) return;
+  const imageOutput = sourceExt === 'jpg' && combinedImages.includes(targetExt);
+  const isMerge = sourceExt !== 'jpg' && files.length > 1 && batchMode.value === 'merge';
   const pageRange = pageRangeInput.value;
   const isBatch = files.length > 1 && !isMerge && !imageOutput;
 
   clearBatchResults();
-  const progressMessage = imageOutput ? '正在生成 PDF...'
+  const progressMessage = imageOutput ? '正在合成图片...'
     : isMerge ? '正在合并并转换...' : '正在转换 ' + files.length + ' 个文件...';
   await runConversion(progressMessage, async () => {
     if (isBatch) {
@@ -434,12 +465,21 @@ convertButton.addEventListener('click', async () => {
     }
 
     let result;
-    if (imageOutput) {
+    if (imageOutput && targetExt === 'pdf') {
+      const pages = [];
+      for (const file of files) {
+        if (getFileExtension(file.name) === 'webp') {
+          const { blob, filename } = await convertImages([file], 'png');
+          pages.push(new File([blob], filename, { type: blob.type }));
+        } else pages.push(file);
+      }
       result = {
         success: true,
-        blob: await imagesToPdf(files),
+        blob: await imagesToPdf(pages),
         filename: files.length === 1 ? files[0].name.replace(/\.[^.]+$/i, '.pdf') : 'convertkit-images.pdf'
       };
+    } else if (imageOutput) {
+      result = { success: true, ...await convertImages(files, targetExt, getImageOptions()) };
     } else if (sourceExt === 'pdf' && targetExt === 'pages') {
       result = { success: true, ...await exportPdfImages(files[0], pageRange) };
     } else if (sourceExt === 'pdf' && targetExt === 'pdf' && !isMerge) {
@@ -652,8 +692,19 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
+function getImageOptions() {
+  return {
+    width: document.getElementById('image-width').value,
+    kb: document.getElementById('size-field').hidden ? 0 : document.getElementById('image-kb').value,
+    watermark: document.getElementById('watermark').value
+  };
+}
+
 // 核心转换函数
 async function convertFile(file, sourceExt, targetExt) {
+  if (normalizeSourceExtension(sourceExt) === 'jpg') {
+    return { success: true, ...await convertImages([file], targetExt, getImageOptions()) };
+  }
   // MVP 支持的转换路径
   const converters = {
     // PDF 相关

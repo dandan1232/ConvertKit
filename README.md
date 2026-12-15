@@ -22,7 +22,7 @@
 | Markdown (.md/.markdown) | HTML, TXT, EPUB |
 | HTML (.html/.htm) | Markdown, TXT, EPUB |
 | TXT (.txt) | HTML, Markdown, EPUB |
-| 图片 (.jpg/.jpeg/.png) | PDF |
+| 图片 (.jpg/.jpeg/.png/.webp) | JPG、PNG、WebP、ICO、PDF、长图和九宫格 |
 
 PDF 转 Word 会提取文字。扫描件转 Word 前需要先做 OCR 文字识别，扫描件的 PDF 合并和提取页面可直接使用。
 
@@ -58,7 +58,11 @@ npm run serve
 
 逐个转换时，结果清单会列出每个文件的状态。全部成功时会自动下载 ZIP。部分失败时，可以下载成功的文件，或在失败项旁点「重试」。
 
-图片转 PDF 支持同时选择 JPG、JPEG 和 PNG。每张图占一页，按列表顺序生成 PDF。页面选用横向或竖向 A4，图片等比居中。
+图片支持混选 JPG、JPEG、PNG 和 WebP。选择「合成 PDF」会按顺序将每张图等比居中放在一页 A4 上。选择「长图分页 PDF」会按固定高度切分长截图，可能切到文字。
+
+导出 JPG、PNG、WebP 时可以限制宽度和添加右下角水印。JPG 和 WebP 支持填写目标 KB 数，必要时会缩小尺寸。多图逐张转换后打包下载。ICO 包含 16 至 256 像素的六种尺寸。
+
+多张图可按顺序纵向拼成长图，或将 2 至 9 张图居中裁成正方形组成九宫格。两种拼图都导出一张 PNG。
 
 Word 导出 Markdown 会保留标题、段落、粗体和斜体。选择纯文本时会保留文字和段落。多份 `.docx` 可逐个处理，图片和复杂版式不参与文本导出。
 

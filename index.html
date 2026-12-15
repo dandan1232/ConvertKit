@@ -32,7 +32,7 @@
             <span class="format-chip chip-pdf">PDF</span><span class="format-chip chip-md">MD</span>
             <span class="format-chip chip-html">HTML</span><span class="format-chip chip-word">WORD</span>
             <span class="format-chip chip-epub">EPUB</span><span class="format-chip chip-txt">TXT</span>
-            <span class="format-chip chip-image">JPG / PNG</span>
+            <span class="format-chip chip-image">JPG / PNG / WebP</span>
           </div>
         </div>
 
@@ -42,7 +42,7 @@
             <span class="local-badge">仅本地读取</span>
           </div>
 
-          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png" multiple hidden>
+          <input type="file" id="file-input" accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.jpg,.jpeg,.png,.webp" multiple hidden>
           <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-controls="file-input" aria-label="选择文件或将文件拖到这里">
             <div class="upload-illustration" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -103,6 +103,16 @@
             <p class="batch-hint" id="page-range-hint">用逗号分隔页码，用短横线选连续页，例如 1-3, 7。</p>
           </div>
 
+          <fieldset class="tool-options" id="image-options" hidden>
+            <legend>图片设置</legend>
+            <div class="option-row">
+              <label>最大宽度（像素）<input id="image-width" type="number" min="1" max="32767" placeholder="自动"></label>
+              <label id="size-field">目标大小（KB）<input id="image-kb" type="number" min="1" placeholder="不限"></label>
+            </div>
+            <label>右下角水印<input type="text" id="watermark" maxlength="80" placeholder="留空不添加"></label>
+            <p class="batch-hint" id="image-hint"></p>
+          </fieldset>
+
           <button class="convert-button" id="convert-button" type="button" disabled>
             <span id="convert-button-label">开始转换</span>
             <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path><path d="m14 7 5 5-5 5"></path></svg>
@@ -137,6 +147,7 @@
   <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="pdf-tools.js"></script>
+  <script src="image-tools.js"></script>
   <script src="word-tools.js"></script>
   <script src="app.js"></script>
 </body>
