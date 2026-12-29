@@ -133,6 +133,110 @@ test('从单文件和批量列表拖入的文件排在现有队列后，保留�
   assert.match((await readDownload(download)).toString('utf8'), /乙的正文[\s\S]*甲的正文[\s\S]*丙的正文/);
 });
 
+test('Markdown 转 HTML 和 EPUB 时保留代码原文，正文前后分别生成列表', async t => {
+  const page = await openConverter(t);
+  const code = '# heading\n**bold**\n\n  <tag> & `x`\n- literal';
+  const markdown = [
+    '```md', code, '```', '', '- A', '- **A2**', '', '正文 `**inline**`', '', '- B',
+    '# 标题', '~~~', '**keep**', '~~~'
+  ].join('\n').replaceAll('\n', '\r\n');
+  await page.locator('#file-input').setInputFiles(textFile('代码.md', markdown));
+
+  for (const format of ['html', 'epub']) {
+    await page.locator('#target-format').selectOption(format);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: '开始转换' }).click()
+    ]);
+    const data = await readDownload(download);
+    const source = format === 'html' ? data.toString('utf8')
+      : await (await JSZip.loadAsync(data)).file('OEBPS/content.xhtml').async('string');
+    const result = await page.evaluate(({ source, format }) => {
+      const doc = new DOMParser().parseFromString(source, format === 'html' ? 'text/html' : 'application/xhtml+xml');
+      return {
+        valid: !doc.querySelector('parsererror'),
+        blocks: [...doc.querySelectorAll('body > *')].map(node => node.localName),
+        code: [...doc.querySelectorAll('pre > code')].map(node => node.textContent),
+        items: [...doc.querySelectorAll('ul')].map(node => [...node.children].map(item => item.textContent)),
+        paragraph: doc.querySelector('p')?.textContent,
+        strong: doc.querySelector('li strong')?.textContent,
+        title: doc.querySelector('h1')?.textContent
+      };
+    }, { source, format });
+    assert.deepEqual(result, {
+      valid: true, blocks: ['pre', 'ul', 'p', 'ul', 'h1', 'pre'],
+      code: [code, '**keep**'], items: [['A', 'A2'], ['B']],
+      paragraph: '正文 **inline**', strong: 'A2', title: '标题'
+    }, format);
+  }
+});
+
+async function epubMetadata(page, bytes) {
+  const zip = await JSZip.loadAsync(bytes);
+  const parts = await Promise.all(['content.opf', 'content.xhtml', 'toc.xhtml']
+    .map(name => zip.file('OEBPS/' + name).async('string')));
+  return page.evaluate(parts => {
+    const [opf, content, toc] = parts.map(xml => new DOMParser().parseFromString(xml, 'application/xml'));
+    const field = name => opf.getElementsByTagNameNS('http://purl.org/dc/elements/1.1/', name)[0]?.textContent;
+    return {
+      valid: ![opf, content, toc].some(doc => doc.querySelector('parsererror')),
+      title: field('title'), author: field('creator') ?? null, language: field('language'),
+      contentTitle: content.querySelector('title')?.textContent, tocTitle: toc.querySelector('a')?.textContent,
+      lang: content.documentElement.getAttribute('lang')
+    };
+  }, parts);
+}
+
+test('批量 EPUB 独立预览和导出书架信息，空作者不生成署名', async t => {
+  const page = await openConverter(t, { viewport: { width: 375, height: 812 } });
+  await page.locator('#file-input').setInputFiles([textFile('甲.txt', '第一本'), textFile('乙.md', '# 第二本')]);
+  await page.locator('#target-format').selectOption('epub');
+  const first = page.getByRole('group', { name: '甲.txt' });
+  const second = page.getByRole('group', { name: '乙.md' });
+  assert.equal(await first.getByLabel('书名').inputValue(), '甲');
+  assert.equal(await second.getByLabel('书名').inputValue(), '乙');
+  const title = '她与他 <一> & "二"', author = "张三 & O'Neil";
+  await first.getByLabel('书名').fill(title);
+  await first.getByLabel('作者').fill(author);
+  await first.getByLabel('语言代码').fill('en-GB');
+  assert.equal(await second.getByLabel('作者').inputValue(), '');
+  await second.getByLabel('作者').fill('   ');
+  await page.locator('#target-format').selectOption('html');
+  await page.locator('#target-format').selectOption('epub');
+  assert.equal(await first.getByLabel('作者').inputValue(), author);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#convert-button').click()]);
+  const archive = await JSZip.loadAsync(await readDownload(download));
+  assert.deepEqual(await epubMetadata(page, await archive.file('甲.epub').async('nodebuffer')), {
+    valid: true, title, author, language: 'en-GB', contentTitle: title, tocTitle: title, lang: 'en-GB'
+  });
+  assert.deepEqual(await epubMetadata(page, await archive.file('乙.epub').async('nodebuffer')), {
+    valid: true, title: '乙', author: null, language: 'zh-CN', contentTitle: '乙', tocTitle: '乙', lang: 'zh-CN'
+  });
+  await second.getByLabel('作者').fill('供下次使用');
+  assert.equal(await page.locator('#batch-results').isHidden(), true);
+});
+
+test('同名文档的 EPUB 默认书名可区分，合并时只设置一次，语言代码有校验', async t => {
+  const page = await openConverter(t);
+  await page.locator('#file-input').setInputFiles([textFile('读物.html', '<p>甲</p>'), textFile('读物.htm', '<p>乙</p>')]);
+  await page.locator('#target-format').selectOption('epub');
+  assert.deepEqual(await page.locator('#epub-books [name="title"]').evaluateAll(inputs => inputs.map(input => input.value)), ['读物', '读物 (2)']);
+  await page.locator('#batch-mode').selectOption('merge');
+  await page.locator('#target-format').selectOption('epub');
+  assert.equal(await page.locator('.epub-book').count(), 1);
+  await page.getByLabel('书名', { exact: true }).fill('合编');
+  const language = page.getByLabel('语言代码');
+  await language.fill('not a locale');
+  await page.locator('#convert-button').click();
+  assert.equal(await language.evaluate(input => input.validity.valid), false);
+  await language.fill('fr');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#convert-button').click()]);
+  assert.deepEqual(await epubMetadata(page, await readDownload(download)), {
+    valid: true, title: '合编', author: null, language: 'fr', contentTitle: '合编', tocTitle: '合编', lang: 'fr'
+  });
+});
+
 test('两行 TXT 导出的 EPUB 正文可按 XHTML 解析且保留原文', async t => {
   const page = await openConverter(t);
   await page.locator('#file-input').setInputFiles(textFile('两行.txt', '第一行 & 甲\r\n第二行 < 乙'));

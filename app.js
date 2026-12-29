@@ -33,6 +33,10 @@ const pageRangeField = document.getElementById('page-range-field');
 const pageRangeInput = document.getElementById('page-range');
 const convertButtonLabel = document.getElementById('convert-button-label');
 const imageOptions = document.getElementById('image-options');
+const epubOptions = document.getElementById('epub-options');
+const epubBooks = document.getElementById('epub-books');
+const epubFields = new WeakMap();
+let mergedBook = {};
 const imageTargets = ['jpg', 'png', 'webp', 'splitpdf', 'ico'];
 const combinedImages = ['pdf', 'stack', 'collage'];
 const cancelButton = document.getElementById('cancel-conversion');
@@ -405,6 +409,8 @@ function resetSelection() {
   studioPanel.clear();
   clearBatchResults();
   currentFiles = [];
+  mergedBook = {};
+  epubBooks.replaceChildren();
   fileInput.value = '';
   pageRangeInput.value = '';
   for (const input of imageOptions.querySelectorAll('input')) input.value = '';
@@ -523,9 +529,56 @@ narration.addEventListener('change', () => {
   updateConvertButton();
 });
 
+// 以文件对象区分每本书，重名文件、追加文件和批量重试不会共用作者。
+function updateEpubOptions(target) {
+  epubOptions.hidden = target !== 'epub';
+  epubOptions.disabled = isConverting;
+  if (epubOptions.hidden) {
+    epubBooks.replaceChildren();
+    return;
+  }
+  const merge = currentFiles.length > 1 && batchMode.value === 'merge';
+  const books = merge ? [mergedBook] : currentFiles;
+  const titles = new Set();
+  const groups = books.map(book => {
+    let group = epubFields.get(book);
+    if (!group) {
+      group = document.getElementById('epub-book-template').content.firstElementChild.cloneNode(true);
+      const base = (merge ? currentFiles[0] : book).name.replace(/\.[^.]+$/, '') || '未命名';
+      const title = group.querySelector('[name="title"]');
+      let name = merge ? base + ' · 合集' : base;
+      let number = 2;
+      while (titles.has(name)) name = base + ' (' + number++ + ')';
+      title.value = title.placeholder = name;
+      epubFields.set(book, group);
+    }
+    group.querySelector('legend').textContent = merge ? '合并为一本 · ' + currentFiles.length + ' 份文件' : book.name;
+    const title = group.querySelector('[name="title"]');
+    titles.add(title.value.trim() || title.placeholder);
+    return group;
+  });
+  epubBooks.replaceChildren(...groups);
+}
+
+epubOptions.addEventListener('input', event => {
+  event.target.setCustomValidity('');
+  clearBatchResults();
+  hideStatus();
+});
+
+function epubMetadata(book) {
+  const fields = epubFields.get(book).elements;
+  return {
+    title: fields.title.value.trim() || fields.title.placeholder,
+    author: fields.author.value.trim(),
+    language: fields.language.value.trim() || 'zh-CN'
+  };
+}
+
 // 更新转换按钮状态
 function updateConvertButton() {
   const target = targetFormat.value;
+  updateEpubOptions(target);
   updateToolFields('office-options', target);
   updateToolFields('exhibit-options', target);
   const tutorial = target === 'tutorial';
@@ -596,6 +649,17 @@ convertButton.addEventListener('click', async () => {
   const files = currentFiles.slice();
   const sourceExt = normalizeSourceExtension(getFileExtension(files[0].name));
   const targetExt = targetFormat.value;
+  if (targetExt === 'epub') {
+    for (const input of epubBooks.querySelectorAll('[name="language"]')) {
+      try {
+        Intl.getCanonicalLocales(input.value.trim() || 'zh-CN');
+      } catch {
+        input.setCustomValidity('请填写语言代码，例如 zh-CN、en 或 ja。');
+        input.reportValidity();
+        return;
+      }
+    }
+  }
   const extraOffice = ['certificates', 'scan', 'cleanmeta'].includes(targetExt);
   if (extraOffice || ['wordimages', 'pdflong', 'pdfcompress', 'pdfdiff', 'ocr', 'csv', 'json'].includes(targetExt)) {
     await runConversion('正在处理文档...', async signal => {
@@ -928,7 +992,7 @@ async function mergeAndConvert(files, sourceExt, targetExt) {
   const converter = group[targetExt];
   if (!converter) return { success: false, error: '暂不支持这种合并转换' };
 
-  const converted = await converter(mergedText);
+  const converted = targetExt === 'epub' ? await converter(mergedText, epubMetadata(mergedBook)) : await converter(mergedText);
   const blob = targetExt === 'epub' ? converted : new Blob([converted], { type: getMimeType(targetExt) });
   return { success: true, blob, filename: 'convertkit-merged.' + targetExt };
 }
@@ -994,7 +1058,7 @@ async function convertFile(file, sourceExt, targetExt) {
 
   try {
     const input = sourceExt === 'pdf' || sourceExt === 'docx' ? file : await readFileAsText(file);
-    const converted = await converter(input);
+    const converted = targetExt === 'epub' ? await converter(input, epubMetadata(file)) : await converter(input);
     let blob;
 
     // EPUB 和 DOCX 转换已经返回 Blob，其他格式需要创建 Blob
@@ -1162,46 +1226,71 @@ function groupPdfTextItems(items) {
   return lines;
 }
 
+// 只在正文片段中处理强调，避免改写代码、链接地址与图片属性。
+function mdEmphasis(text) {
+  return text
+    .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/___(.+?)___/g, '<strong><em>$1</em></strong>')
+    .replace(/__(.+?)__/g, '<strong>$1</strong>')
+    .replace(/_(.+?)_/g, '<em>$1</em>');
+}
+
+function mdInline(text) {
+  const tokens = /`([^`]+)`|(!?)\[([^\]]*)\]\(([^)]+)\)/g;
+  let html = '', start = 0;
+  for (const match of text.matchAll(tokens)) {
+    const [token, code, image, label, url] = match;
+    html += mdEmphasis(text.slice(start, match.index));
+    if (code !== undefined) html += '<code>' + escapeHtml(code) + '</code>';
+    else if (image) html += '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(label) + '">';
+    else html += '<a href="' + escapeHtml(url) + '">' + mdEmphasis(label) + '</a>';
+    start = match.index + token.length;
+  }
+  return html + mdEmphasis(text.slice(start));
+}
+
 // Markdown → HTML
 function mdToHtml(markdown) {
-  // 简单的 Markdown 解析（MVP 版本）
-  let html = markdown.replace(/\r\n?/g, '\n');
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let paragraph = [], items = [];
+  function flush() {
+    if (paragraph.length) blocks.push('<p>' + paragraph.join('\n') + '</p>');
+    if (items.length) blocks.push('<ul>' + items.join('\n') + '</ul>');
+    paragraph = [];
+    items = [];
+  }
 
-  // 标题
-  html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
-  html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
-  html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
-
-  // 粗体和斜体
-  html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
-  html = html.replace(/___(.+?)___/g, '<strong><em>$1</em></strong>');
-  html = html.replace(/__(.+?)__/g, '<strong>$1</strong>');
-  html = html.replace(/_(.+?)_/g, '<em>$1</em>');
-
-  // 同时识别链接和图片，避免把图片语法的一部分当作链接。
-  html = html.replace(/(!?)\[([^\]\n]*)\]\(([^)\n]+)\)/g, (match, image, label, url) => {
-    const escapedUrl = escapeHtml(url);
-    return image
-      ? '<img src="' + escapedUrl + '" alt="' + escapeHtml(label) + '">'
-      : '<a href="' + escapedUrl + '">' + label + '</a>';
-  });
-
-  // 代码块
-  html = html.replace(/```([^`]+)```/g, '<pre><code>$1</code></pre>');
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-  // 列表
-  html = html.replace(/^\* (.+)$/gim, '<li>$1</li>');
-  html = html.replace(/^- (.+)$/gim, '<li>$1</li>');
-  html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
-
-  // 段落
-  html = html.split('\n\n').map(para => {
-    if (para.match(/^<[h|u|p]/)) return para;
-    return `<p>${para}</p>`;
-  }).join('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    const heading = line.match(/^ {0,3}(#{1,3})[ \t]+(.*)$/);
+    const item = line.match(/^ {0,3}[-*+][ \t]+(.*)$/);
+    if (fence) {
+      flush();
+      const marker = fence[1];
+      const end = new RegExp('^ {0,3}' + marker[0] + '{' + marker.length + ',}[ \\t]*$');
+      const start = i + 1;
+      while (++i < lines.length && !end.test(lines[i])) { /* 保留围栏中的空行与缩进 */ }
+      blocks.push('<pre><code>' + escapeHtml(lines.slice(start, i).join('\n')) + '</code></pre>');
+    } else if (heading) {
+      flush();
+      const level = heading[1].length;
+      blocks.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+    } else if (item) {
+      if (paragraph.length) flush();
+      items.push('<li>' + mdInline(item[1]) + '</li>');
+    } else if (!line.trim()) {
+      flush();
+    } else {
+      if (items.length) flush();
+      paragraph.push(mdInline(line));
+    }
+  }
+  flush();
+  const html = blocks.join('\n');
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1372,20 +1461,18 @@ function txtToMd(text) {
 // ========== EPUB 生成函数 ==========
 
 // Markdown → EPUB
-async function mdToEpub(markdown) {
-  const html = mdToHtml(markdown);
-  return await generateEpub('转换文档', html);
+function mdToEpub(markdown, metadata) {
+  return generateEpub(mdToHtml(markdown), metadata);
 }
 
 // HTML → EPUB
-async function htmlToEpub(html) {
-  return await generateEpub('转换文档', html);
+function htmlToEpub(html, metadata) {
+  return generateEpub(html, metadata);
 }
 
 // TXT → EPUB
-async function txtToEpub(text) {
-  const html = txtToHtml(text);
-  return await generateEpub('转换文档', html);
+function txtToEpub(text, metadata) {
+  return generateEpub(txtToHtml(text), metadata);
 }
 
 function createZip() {
@@ -1396,7 +1483,7 @@ function createZip() {
 }
 
 // EPUB 生成核心
-async function generateEpub(title, htmlContent) {
+async function generateEpub(htmlContent, { title, author, language } = { title: '转换文档', language: 'zh-CN' }) {
   const zip = createZip();
   const body = parseHtmlContent(htmlContent);
   const serializer = new XMLSerializer();
@@ -1422,8 +1509,8 @@ async function generateEpub(title, htmlContent) {
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="uid">convertkit-${Date.now()}</dc:identifier>
     <dc:title>${escapeXml(title)}</dc:title>
-    <dc:language>zh-CN</dc:language>
-    <dc:creator>ConvertKit</dc:creator>
+    <dc:language>${escapeXml(language)}</dc:language>
+    ${author ? '<dc:creator>' + escapeXml(author) + '</dc:creator>' : ''}
     <dc:date>${new Date().toISOString().split('T')[0]}</dc:date>
     <meta property="dcterms:modified">${new Date().toISOString().split('.')[0]}Z</meta>
   </metadata>
@@ -1440,7 +1527,7 @@ async function generateEpub(title, htmlContent) {
   // 4. toc.xhtml (目录)
   const tocXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(language)}" lang="${escapeXml(language)}">
 <head>
   <title>目录</title>
 </head>
@@ -1458,7 +1545,7 @@ async function generateEpub(title, htmlContent) {
   // 5. content.xhtml (实际内容)
   const contentXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${escapeXml(language)}" lang="${escapeXml(language)}">
 <head>
   <title>${escapeXml(title)}</title>
   <style>

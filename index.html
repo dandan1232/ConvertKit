@@ -115,6 +115,27 @@
             </div>
           </div>
 
+          <fieldset class="tool-options" id="epub-options" hidden>
+            <legend>EPUB 书架信息</legend>
+            <p class="batch-hint">逐本核对书名、作者和语言。书名留空时使用默认名称，作者留空则不署名。</p>
+            <div id="epub-books"></div>
+            <datalist id="epub-languages">
+              <option value="zh-CN">简体中文</option><option value="zh-TW">繁体中文</option>
+              <option value="en">英语</option><option value="ja">日语</option>
+              <option value="de">德语</option><option value="fr">法语</option>
+            </datalist>
+          </fieldset>
+          <template id="epub-book-template">
+            <fieldset class="epub-book">
+              <legend></legend>
+              <label>书名<input name="title" type="text" autocomplete="off"></label>
+              <div class="option-row">
+                <label>作者<input name="author" type="text" placeholder="选填" autocomplete="off"></label>
+                <label>语言代码<input name="language" type="text" list="epub-languages" value="zh-CN" placeholder="zh-CN" spellcheck="false" autocomplete="off"></label>
+              </div>
+            </fieldset>
+          </template>
+
           <div class="page-range-field" id="page-range-field" hidden>
             <label class="batch-mode-label" for="page-range">要提取的页码</label>
             <input id="page-range" type="text" autocomplete="off" spellcheck="false" aria-describedby="page-range-hint">

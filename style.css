@@ -323,6 +323,9 @@ button, [role="button"], select { -webkit-tap-highlight-color: transparent; }
 .tool-options legend { padding: 0 6px; color: var(--blue-dark); font-weight: 800; font-size: 0.85rem; }
 .tool-options label { display: grid; min-width: 0; gap: 5px; font-size: 0.8rem; font-weight: 750; }
 .option-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px; }
+.epub-book { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 10px 0 0; border: 0; }
+.epub-book + .epub-book { margin-top: 18px; border-top: 1px solid var(--line); }
+.epub-book legend { max-width: 100%; overflow-wrap: anywhere; }
 .tool-options .batch-hint { color: var(--muted); margin: 0; }
 .tool-options input:not([type="range"]) {
   width: 100%; min-width: 0; height: 44px; padding: 0 10px;
